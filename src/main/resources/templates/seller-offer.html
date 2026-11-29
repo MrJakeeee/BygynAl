@@ -14,6 +14,11 @@
         <section class="panel">
           <div class="panel-heading"><div><h2>1. Набор</h2><p>Название, состав и фото</p></div></div>
           <label for="title">Название набора <span class="required">*</span></label><input id="title" name="title" required maxlength="120" placeholder="Набор выпечки на вечер" th:value="${offer?.title}">
+          <label for="categoryId">Категория <span class="required">*</span></label>
+          <select id="categoryId" name="categoryId" required>
+            <option value="" th:selected="${offer == null}" disabled>Выберите категорию</option>
+            <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name + (c.active ? '' : ' (скрыта)')}" th:selected="${offer != null and offer.categoryId == c.id}"></option>
+          </select>
           <label for="composition">Состав набора <span class="required">*</span></label><textarea id="composition" name="composition" required maxlength="1000" rows="4" placeholder="2 самсы с мясом, 3 булочки с изюмом, 1 лепёшка" th:text="${offer?.composition}"></textarea><small>Перечислите точно, что входит в набор.</small>
           <label for="allergens">Аллергены</label><input id="allergens" name="allergens" maxlength="300" placeholder="Глютен, молоко, кунжут" th:value="${offer?.allergens}">
           <label for="photos">Фото набора <span class="required" th:if="${offer == null}">*</span></label><input id="photos" name="photos" type="file" accept="image/jpeg,image/png" multiple th:required="${offer == null}">

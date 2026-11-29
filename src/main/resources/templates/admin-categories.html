@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Категории')}"></head>
+<body class="admin-body">
+<aside th:replace="~{fragments :: adminSidebar}"></aside>
+<div class="admin-main"><header th:replace="~{fragments :: adminTop}"></header>
+<main class="admin-content">
+  <div class="breadcrumbs"><a href="/admin">Управление</a><span>›</span><b>Категории</b></div>
+  <div class="page-heading admin-title"><div><span class="badge">КАТЕГОРИИ</span><h1>Категории наборов</h1><p>Сотрудник выбирает категорию при размещении набора, покупатель — фильтрует по ней каталог.<br>Скрытая категория не предлагается для новых наборов; удалить можно только пустую категорию.</p></div>
+    <button class="primary" data-category-edit data-title="Новая категория" data-icon="box" data-sort="">+ Категория</button></div>
+  <section class="panel table-panel"><div class="table-scroll"><table class="users-table">
+    <thead><tr><th>Категория</th><th>Порядок</th><th>Наборов</th><th>Статус</th><th>Действия</th></tr></thead>
+    <tbody>
+      <tr th:each="c : ${categories}" th:classappend="${c.active} ? '' : 'muted-row'">
+        <td><span class="cat-label big"><span class="cat-icon-box"><span th:replace="~{fragments :: categoryIcon(${c.icon})}"></span></span><b th:text="${c.name}"></b></span></td>
+        <td th:text="${c.sortOrder}"></td>
+        <td th:text="${c.offers}"></td>
+        <td><span class="badge" th:classappend="${c.active} ? 'green' : ''" th:text="${c.active} ? '● Доступна' : '○ Скрыта'"></span></td>
+        <td class="actions">
+          <button class="text-button" data-category-edit th:attr="data-id=${c.id},data-title='Изменить категорию',data-name=${c.name},data-icon=${c.icon},data-sort=${c.sortOrder}">Изменить</button>
+          <button th:if="${c.active}" class="text-button danger" th:attr="data-action='/admin/categories/' + ${c.id} + '/active',data-payload='{&quot;active&quot;:false}',data-title='Скрыть категорию?',data-text='«' + ${c.name} + '» исчезнет из фильтра каталога и формы нового набора. Наборы в ней останутся.',data-confirm='Скрыть'">Скрыть</button>
+          <button th:unless="${c.active}" class="text-button" th:attr="data-action='/admin/categories/' + ${c.id} + '/active',data-payload='{&quot;active&quot;:true}',data-title='Вернуть категорию?',data-text='«' + ${c.name} + '» снова появится в каталоге и форме набора.',data-confirm='Вернуть'">Вернуть</button>
+          <button th:if="${c.offers == 0}" class="text-button danger" th:attr="data-action='/admin/categories/' + ${c.id},data-method='DELETE',data-title='Удалить категорию?',data-text='«' + ${c.name} + '» будет удалена. Действие нельзя отменить.',data-confirm='Удалить'">Удалить</button>
+        </td>
+      </tr>
+    </tbody></table></div></section>
+</main><footer th:replace="~{fragments :: footer}"></footer></div>
+<div th:replace="~{fragments :: toast}"></div>
+<dialog th:replace="~{fragments :: actionDialog}"></dialog>
+<dialog id="category-dialog"><button class="dialog-close" data-close-dialog aria-label="Закрыть">×</button><h2></h2>
+  <form id="category-form">
+    <label for="category-name">Название</label><input id="category-name" name="name" required maxlength="60" placeholder="Например: Выпечка">
+    <fieldset class="icon-picker"><legend>Иконка</legend>
+      <label th:each="i : ${icons}" th:title="${i.value}"><input type="radio" name="icon" th:value="${i.key}"><span th:replace="~{fragments :: categoryIcon(${i.key})}"></span><span class="sr-only" th:text="${i.value}"></span></label>
+    </fieldset>
+    <label for="category-sort">Порядок в списке</label><input id="category-sort" name="sortOrder" type="number" min="0" max="10000" placeholder="Например: 10">
+    <div class="form-error" role="alert" hidden></div>
+    <div class="form-actions"><button class="primary" type="submit">Сохранить</button><button class="secondary" type="button" data-close-dialog>Отмена</button></div>
+  </form></dialog>
+<script type="module" th:src="@{/js/admin.js}"></script>
+</body></html>

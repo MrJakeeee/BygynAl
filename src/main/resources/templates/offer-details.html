@@ -3,7 +3,7 @@
 <head th:replace="~{fragments :: head(${offer.title})}"></head>
 <body class="offer-page-body"><header th:replace="~{fragments :: header}"></header>
 <main class="offer-page">
-  <a class="offer-back" href="/">← Каталог предложений</a>
+  <div class="breadcrumbs"><a href="/">Главная</a><span>›</span><a href="/#catalog">Каталог</a><span>›</span><a th:href="@{/(category=${offer.categoryId})} + '#catalog'" th:text="${offer.categoryName}"></a><span>›</span><b th:text="${offer.title}"></b></div>
   <div class="offer-page-grid">
     <div class="offer-page-left">
       <div class="offer-hero-photo"><img th:src="${offer.imageUrl != null ? offer.imageUrl : '/assets/s0-img.png'}" th:alt="${offer.title}"></div>
@@ -18,7 +18,7 @@
       <aside class="offer-green-note"><h3>Хорошей еде — второй шанс</h3><p>Выбирая оставшуюся еду, вы помогаете уменьшать пищевые отходы в Бишкеке.</p></aside>
     </div>
     <section class="offer-purchase-card">
-      <span class="badge green" th:text="${offer.type != null ? offer.type : 'Предложение'}"></span>
+      <div class="offer-badges"><span class="badge green cat-label"><span th:replace="~{fragments :: categoryIcon(${offer.categoryIcon})}"></span><span th:text="${offer.categoryName}"></span></span><span class="badge" th:if="${offer.type != null}" th:text="${offer.type}"></span></div>
       <small class="offer-seller-name" th:text="${offer.placeName}"></small>
       <h1 th:text="${offer.title}"></h1>
       <div class="offer-price-box"><strong th:text="${@money.of(offer.price)}"></strong><del th:text="${@money.of(offer.original)}"></del><span class="badge peach" th:text="'−' + ${offer.discount()} + '%'"></span></div>

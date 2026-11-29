@@ -5,12 +5,14 @@
 <aside th:replace="~{fragments :: adminSidebar}"></aside>
 <div class="admin-main"><header th:replace="~{fragments :: adminTop}"></header>
 <main class="admin-content">
+  <div class="breadcrumbs"><a href="/admin">Управление</a><span>›</span><b>Заведения</b></div>
   <div class="page-heading admin-title"><div><span class="badge">ЗАВЕДЕНИЯ</span><h1>Заведения</h1><p>Создание, изменение и блокировка заведений. Заблокированное заведение скрыто из каталога,<br>его активные предложения снимаются с продажи; оплаченные заказы выдаются как обычно.</p></div>
     <div class="toolbar-actions"><button class="secondary" data-admin-create="seller">+ Сотрудник</button><button class="primary" data-admin-create="establishment">+ Заведение</button></div></div>
+  <form class="admin-filters panel" method="get" action="/admin/establishments" role="search"><div class="search-box"><img src="/assets/s0-imgContainer5.svg" alt=""><input name="q" th:value="${q}" placeholder="Название или адрес заведения" aria-label="Поиск заведений"></div><button class="secondary" type="submit">Найти</button><span class="filter-note" th:text="'Всего заведений: ' + ${total}"></span></form>
   <section class="panel table-panel"><div class="table-scroll"><table class="users-table">
     <thead><tr><th>Заведение</th><th>Контакты</th><th>Сотрудников</th><th>На витрине</th><th>Статус</th><th>Действия</th></tr></thead>
     <tbody>
-      <tr th:each="p : ${places}" th:classappend="${p.blocked} ? 'blocked-row' : ''">
+      <tr th:each="p : ${places.items}" th:classappend="${p.blocked} ? 'blocked-row' : ''">
         <td><h3 th:text="${p.name}"></h3><small th:text="${p.address}"></small><br><small th:text="${p.place_type ?: 'Тип не указан'}"></small></td>
         <td><small th:text="${p.phone ?: 'Телефон не указан'}"></small><br><small th:text="${p.opening_hours ?: 'Часы не указаны'}"></small></td>
         <td th:text="${p.staff}"></td>
@@ -22,8 +24,8 @@
           <button th:if="${p.blocked}" class="text-button" th:attr="data-action='/admin/establishments/' + ${p.id} + '/block',data-payload='{&quot;blocked&quot;:false}',data-title='Разблокировать заведение?',data-text=${p.name} + ' снова сможет размещать предложения. Снятые предложения не возвращаются автоматически.',data-confirm='Разблокировать'">Разблокировать</button>
         </td>
       </tr>
-      <tr th:if="${#lists.isEmpty(places)}"><td colspan="6" class="empty"><h3>Заведений пока нет</h3></td></tr>
-    </tbody></table></div></section>
+      <tr th:if="${places.isEmpty()}"><td colspan="6" class="empty"><h3>Заведения не найдены</h3></td></tr>
+    </tbody></table></div><nav th:replace="~{fragments :: pager(${places})}"></nav></section>
 </main><footer th:replace="~{fragments :: footer}"></footer></div>
 <div th:replace="~{fragments :: toast}"></div>
 <dialog id="create-dialog"><button class="dialog-close" data-close-dialog aria-label="Закрыть">×</button><h2 id="create-title"></h2><form id="create-form"><div id="create-fields"></div><div class="form-error" role="alert" hidden></div><button class="primary" type="submit">Создать</button></form></dialog>

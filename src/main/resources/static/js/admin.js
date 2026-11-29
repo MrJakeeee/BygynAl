@@ -50,3 +50,34 @@ form?.addEventListener('submit', async e => {
 
 // Фильтры с выпадающими списками применяются сразу.
 document.querySelectorAll('form[data-autosubmit] select').forEach(s => s.addEventListener('change', () => s.form.requestSubmit()));
+
+// Категории: добавление и изменение (название, иконка, порядок).
+const categoryDialog = document.querySelector('#category-dialog');
+const categoryForm = document.querySelector('#category-form');
+let categoryId = null;
+document.querySelectorAll('[data-category-edit]').forEach(b => b.addEventListener('click', () => {
+  categoryId = b.dataset.id || null;
+  categoryDialog.querySelector('h2').textContent = b.dataset.title;
+  categoryForm.elements.name.value = b.dataset.name || '';
+  categoryForm.elements.sortOrder.value = b.dataset.sort || '';
+  const icon = categoryForm.querySelector(`[name=icon][value="${b.dataset.icon || 'box'}"]`);
+  if (icon) icon.checked = true;
+  categoryForm.querySelector('.form-error').hidden = true;
+  categoryDialog.showModal();
+}));
+categoryForm?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const submit = categoryForm.querySelector('[type=submit]'), error = categoryForm.querySelector('.form-error');
+  submit.disabled = true; error.hidden = true;
+  const sort = categoryForm.elements.sortOrder.value;
+  const body = {name: categoryForm.elements.name.value, icon: categoryForm.elements.icon.value, sortOrder: sort === '' ? null : Number(sort)};
+  try {
+    const result = categoryId ? await api('/admin/categories/' + encodeURIComponent(categoryId), 'PATCH', body)
+                              : await api('/admin/categories', 'POST', body);
+    categoryDialog.close();
+    toast(result.message || 'Готово');
+    setTimeout(() => location.reload(), 600);
+  } catch (err) {
+    error.textContent = err.message; error.hidden = false;
+  } finally { submit.disabled = false; }
+});

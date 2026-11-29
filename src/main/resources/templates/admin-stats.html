@@ -5,8 +5,10 @@
 <aside th:replace="~{fragments :: adminSidebar}"></aside>
 <div class="admin-main"><header th:replace="~{fragments :: adminTop}"></header>
 <main class="admin-content">
+  <div class="breadcrumbs"><a href="/admin">Управление</a><span>›</span><b>Статистика</b></div>
   <div class="page-heading admin-title"><div><span class="badge">СТАТИСТИКА</span><h1>Статистика сервиса</h1><p>Показатели за выбранный период (время по Бишкеку).</p></div></div>
-  <form class="admin-filters panel" method="get" action="/admin/stats"><label>С <input type="date" name="from" th:value="${from}"></label><label>по <input type="date" name="to" th:value="${to}"></label><button class="secondary" type="submit">Показать</button></form>
+  <form class="admin-filters panel" method="get" action="/admin/stats"><label>С <input type="date" name="from" th:value="${from}"></label><label>по <input type="date" name="to" th:value="${to}"></label><button class="secondary" type="submit">Показать</button>
+    <span class="filter-actions"><a class="secondary" th:href="@{/admin/reports/service.xlsx(from=${from},to=${to})}">Отчёт сервиса (.xlsx)</a><a class="secondary" th:href="@{/admin/reports/payments.xlsx(from=${from},to=${to})}">Реестр платежей (.xlsx)</a></span></form>
   <div class="stats-grid four">
     <section class="stat"><span>Спасено порций</span><b th:text="${stats.saved}">0</b><small>Выданные заказы</small></section>
     <section class="stat"><span>Оборот</span><b th:text="${@money.of(stats.turnover)}">0</b><small>Оплаты за вычетом возвратов</small></section>
@@ -17,6 +19,17 @@
     <section class="stat"><span>Активные заведения</span><b th:text="${stats.activeEstablishments}">0</b><small>Размещали предложения</small></section>
     <section class="stat"><span>Активные покупатели</span><b th:text="${stats.activeBuyers}">0</b><small>Оформляли заказы</small></section>
   </div>
+  <div class="insights">
+    <section class="panel"><div th:replace="~{fragments :: dayChart(${days}, 'Продано порций по дням выдачи')}"></div></section>
+    <section class="panel category-stats"><h3>По категориям</h3>
+      <ul><li th:each="c : ${byCategory}"><span th:replace="~{fragments :: categoryIcon(${c.icon})}"></span><span th:text="${c.name}"></span><b th:text="${c.portions} + ' порц.'"></b><small th:text="${@money.of(c.revenue)}"></small></li></ul>
+      <p th:if="${#lists.isEmpty(byCategory)}">Продаж за период нет.</p></section>
+  </div>
+  <section class="panel table-panel"><div class="panel-heading"><div><h2>Заведения за период</h2><p>Продано — оплаченные заказы; выручка — выданные и не забранные заказы</p></div></div>
+    <div class="table-scroll"><table class="orders-table"><thead><tr><th>Заведение</th><th>Наборов</th><th>Продано порций</th><th>Выдано</th><th>Неявки</th><th>Выручка</th></tr></thead><tbody>
+      <tr th:each="p : ${byPlace}"><td><b th:text="${p.name}"></b><br><small th:text="${p.type ?: ''}"></small></td><td th:text="${p.offers}"></td><td th:text="${p.portions}"></td><td th:text="${p.issued}"></td><td th:text="${p.noShowPercent()} + '%'"></td><td th:text="${@money.of(p.revenue)}"></td></tr>
+      <tr th:if="${#lists.isEmpty(byPlace)}"><td colspan="6" class="empty"><h3>Заведений пока нет</h3></td></tr>
+    </tbody></table></div></section>
 </main><footer th:replace="~{fragments :: footer}"></footer></div>
 <div th:replace="~{fragments :: toast}"></div>
 <dialog th:replace="~{fragments :: actionDialog}"></dialog>
