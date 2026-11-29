@@ -12,7 +12,10 @@
     <span class="city">Бишкек <span aria-hidden="true">⌄</span></span>
     <nav class="desktop-nav" aria-label="Основная навигация">
       <a th:href="@{/}">Каталог предложений</a>
+      <a th:if="${account != null and account.role == 'USER'}" th:href="@{/orders}">Мои заказы</a>
       <a th:if="${account != null and account.role == 'SELLER'}" th:href="@{/seller}">Кабинет заведения</a>
+      <a th:if="${account != null and account.role == 'SELLER'}" th:href="@{/seller/orders}">Заказы</a>
+      <a th:if="${account != null and account.role == 'SELLER'}" th:href="@{/seller/issue}">Выдача</a>
       <a th:if="${account != null and account.role == 'ADMIN'}" th:href="@{/admin}">Управление</a>
     </nav>
     <a class="header-profile" th:href="${account == null ? '/login' : '/profile'}">
@@ -27,11 +30,18 @@
   <nav aria-label="Информация"><a href="/#rules">Правила самовывоза</a><a href="/login">Для заведений</a></nav>
 </footer>
 <div th:fragment="toast" id="toast" role="status" hidden></div>
+<dialog th:fragment="actionDialog" id="action-dialog"><button class="dialog-close" data-close-dialog aria-label="Закрыть">×</button><h2></h2><p data-text></p><form id="action-form"><div data-fields></div><div class="form-error" role="alert" hidden></div><div class="form-actions"><button class="primary" type="submit">Подтвердить</button><button class="secondary" type="button" data-close-dialog>Отмена</button></div></form></dialog>
+<span th:fragment="orderStatus(status)" class="order-status" th:classappend="${status.color}" th:text="${status.title}"></span>
+<span th:fragment="refundStatus(refund)" class="refund-status" th:if="${refund.name() != 'NONE'}" th:classappend="${refund.name() == 'REFUNDED' ? 'green' : (refund.name() == 'FAILED' ? 'red' : 'yellow')}" th:text="'Возврат: ' + ${refund.title}"></span>
 <aside class="admin-sidebar" th:fragment="adminSidebar">
   <a class="brand" href="/admin">Bugun<span>AL</span></a><span class="admin-region">BISHKEK</span>
   <nav aria-label="Администрирование">
     <a th:classappend="${adminSection == 'users'} ? 'selected'" href="/admin">▦ <span>Пользователи</span></a>
-    <a th:classappend="${adminSection == 'users'} ? 'selected'" href="/admin#establishments">▤ <span>Заведения</span></a>
+    <a th:classappend="${adminSection == 'establishments'} ? 'selected'" href="/admin/establishments">▤ <span>Заведения</span></a>
+    <a th:classappend="${adminSection == 'offers'} ? 'selected'" href="/admin/offers">◧ <span>Предложения</span></a>
+    <a th:classappend="${adminSection == 'payments'} ? 'selected'" href="/admin/payments">₸ <span>Платежи и возвраты</span></a>
+    <a th:classappend="${adminSection == 'stats'} ? 'selected'" href="/admin/stats">▥ <span>Статистика</span></a>
+    <a th:classappend="${adminSection == 'audit'} ? 'selected'" href="/admin/audit">☰ <span>Журнал действий</span></a>
     <a th:classappend="${adminSection == 'profile'} ? 'selected'" href="/profile">○ <span>Мой профиль</span></a>
     <a th:classappend="${adminSection == 'catalog'} ? 'selected'" href="/">↗ <span>Каталог предложений</span></a>
   </nav>
@@ -43,7 +53,9 @@
 </header>
 <nav class="mobile-nav" th:fragment="mobile" aria-label="Навигация на телефоне">
   <a href="/"><img src="/assets/s0-imgContainer25.svg" alt="">Каталог</a>
+  <a th:if="${account != null and account.role == 'USER'}" href="/orders"><img src="/assets/s0-imgContainer27.svg" alt="">Заказы</a>
   <a th:if="${account != null and account.role == 'SELLER'}" href="/seller"><img src="/assets/s0-imgContainer27.svg" alt="">Заведение</a>
+  <a th:if="${account != null and account.role == 'SELLER'}" href="/seller/issue"><img src="/assets/s0-imgContainer25.svg" alt="">Выдача</a>
   <a th:if="${account != null and account.role == 'ADMIN'}" href="/admin"><img src="/assets/s0-imgContainer27.svg" alt="">Управление</a>
   <a th:href="${account == null ? '/login' : '/profile'}"><img src="/assets/s0-imgContainer29.svg" alt="">Профиль</a>
 </nav>
@@ -54,11 +66,12 @@
       <a class="selected" href="#personal"><img src="/assets/s1-imgContainer3.svg" alt="">Личные данные <span>›</span></a>
       <a href="#security">Смена пароля <span>↗</span></a>
       <a href="#account-security">Безопасность <span>↗</span></a>
+      <a th:if="${account.role == 'USER'}" href="/orders">Мои заказы <span>↗</span></a>
       <a th:if="${account.role == 'SELLER' and !account.mustChangePassword}" href="/seller">Кабинет заведения <span>↗</span></a>
       <a th:if="${account.role == 'ADMIN' and !account.mustChangePassword}" href="/admin">Панель администратора <span>↗</span></a>
       <button class="logout" data-logout>Выйти из аккаунта <span>↗</span></button>
     </nav>
   </section>
-  <section class="panel impact" th:if="${account.role == 'USER'}"><h3>Ваш вклад</h3><p>Каждый полученный набор помогает еде найти своего покупателя.</p><div class="impact-grid"><div><b>—</b><small>получено заказов</small></div><div><b>—</b><small>сом сэкономлено</small></div></div><small>Статистика появится после подключения заказов.</small></section>
+  <section class="panel impact" th:if="${account.role == 'USER' and buyerStats != null}"><h3>Ваш вклад</h3><p>Каждый полученный набор помогает еде найти своего покупателя.</p><div class="impact-grid"><div><b th:text="${buyerStats.received}">0</b><small>получено заказов</small></div><div><b th:text="${@money.of(buyerStats.saved)}">0 сом</b><small>сэкономлено</small></div></div><a class="text-link" href="/orders">Мои заказы →</a></section>
 </aside>
 </body></html>

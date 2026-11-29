@@ -9,7 +9,7 @@ import java.util.*;
 import java.time.*;
 import java.math.BigDecimal;
 
-/** Server-rendered first UI stage. Transactional order workflows are separate. */
+/** Страницы каталога, профиля, кабинета заведения и пользователей администратора. Общая шапка — в PageShell. */
 @Controller
 public class PageController {
     private final AuthService auth;
@@ -17,21 +17,12 @@ public class PageController {
     private final CatalogService catalog;
     private final Establishments establishments;
     private final Offers offers;
-    public PageController(AuthService auth, JdbcTemplate jdbc, CatalogService catalog, Establishments establishments, Offers offers) {
+    private final Stats stats;
+    private final java.time.Clock clock;
+    public PageController(AuthService auth, JdbcTemplate jdbc, CatalogService catalog, Establishments establishments, Offers offers,
+                          Stats stats, java.time.Clock clock) {
         this.auth=auth; this.jdbc=jdbc; this.catalog=catalog; this.establishments=establishments; this.offers=offers;
-    }
-    @ModelAttribute
-    void shell(Model model, Authentication authentication, jakarta.servlet.http.HttpServletRequest request) {
-        UserAccount account=authentication!=null && authentication.getPrincipal() instanceof SecurityConfig.Principal p ? auth.user(p.id()) : null;
-        model.addAttribute("account", account);
-        model.addAttribute("roleName", account==null ? "Гость" : switch(account.role) {case "SELLER" -> "Сотрудник заведения"; case "ADMIN" -> "Администратор"; default -> "Покупатель";});
-        model.addAttribute("today", LocalDate.now(ZoneId.of("Asia/Bishkek")));
-        boolean admin = account != null && "ADMIN".equals(account.role);
-        model.addAttribute("adminShell", admin);
-        if (admin) {
-            String path = request.getRequestURI();
-            model.addAttribute("adminSection", path.equals("/profile") ? "profile" : path.equals("/admin") ? "users" : "catalog");
-        }
+        this.stats=stats; this.clock=clock;
     }
     @GetMapping({"/", "/catalog"})
     String home(Model model, @RequestParam(defaultValue="") String q, @RequestParam(defaultValue="") String type,
@@ -51,22 +42,37 @@ public class PageController {
         CatalogService.Offer offer = catalog.findById(id);
         if (offer == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
         model.addAttribute("offer", offer);
+        model.addAttribute("maxQuantity", Math.max(1, Math.min(offer.remaining(), catalog.maxQuantity())));
         return "offer-details";
     }
     @GetMapping({"/login", "/register", "/forgot"})
     String login(Model model, jakarta.servlet.http.HttpServletRequest request) {
         model.addAttribute("authPage", request.getRequestURI().substring(1)); return "auth";
     }
-    @GetMapping("/profile") String profile() {return "profile";}
+    @GetMapping("/profile") String profile(Model model, Authentication authentication) {
+        UserAccount u=auth.user(AuthController.id(authentication));
+        if("USER".equals(u.role)) model.addAttribute("buyerStats",stats.buyer(u.id));
+        return "profile";
+    }
     // ---------- Кабинет сотрудника заведения (ТЗ 4.3, 4.4) ----------
     private UUID placeId(Authentication authentication) {return auth.user(AuthController.id(authentication)).establishmentId;}
-    @GetMapping("/seller") String seller(Model model, Authentication authentication) {
+    /** Кабинет заведения (4.14): предложения с остатком и статусом, статистика за период (11.1). */
+    @GetMapping("/seller") String seller(Model model, Authentication authentication, @RequestParam(defaultValue="today") String period) {
         UUID placeId=placeId(authentication);
         var list=placeId==null ? List.<Offers.View>of() : offers.forEstablishment(placeId);
         model.addAttribute("place",placeId==null ? null : establishments.find(placeId).orElse(null));
+        model.addAttribute("placeBlocked",placeId!=null && Boolean.TRUE.equals(jdbc.queryForObject("select blocked from establishments where id = ?",Boolean.class,placeId)));
         model.addAttribute("offers",list);
         model.addAttribute("activeCount",list.stream().filter(o->o.status()==Offers.Status.ACTIVE).count());
-        model.addAttribute("soldCount",list.stream().mapToInt(Offers.View::sold).sum());
+        LocalDate today=LocalDate.now(clock);
+        LocalDate from=switch(period) {case "week" -> today.minusDays(6); case "month" -> today.minusDays(29); default -> today;};
+        model.addAttribute("period",Set.of("week","month").contains(period) ? period : "today");
+        if(placeId!=null) model.addAttribute("stats",stats.establishment(placeId,from,today));
+        // Сколько оплаченных заказов у каждого предложения: от этого зависит, можно ли отменить предложение с возвратом (4.4.7).
+        Map<UUID,Integer> paid=new HashMap<>();
+        if(placeId!=null) jdbc.query("select o.offer_id, count(*) from orders o join offers f on f.id=o.offer_id where f.establishment_id=? and o.status='PAID' group by o.offer_id",
+            rs -> {paid.put(rs.getObject(1,UUID.class),rs.getInt(2));}, placeId);
+        model.addAttribute("paidOrders",paid);
         return "seller";
     }
     @GetMapping("/seller/establishment") String establishment(Model model, Authentication authentication) {

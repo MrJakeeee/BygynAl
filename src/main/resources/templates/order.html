@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Заказ №' + ${order.number})}"></head>
+<body><header th:replace="~{fragments :: header}"></header>
+<main class="page order-page" th:with="s=${order.status.name()}">
+  <div class="breadcrumbs"><a href="/">Главная</a><span>›</span><a href="/orders">Мои заказы</a><span>›</span><b th:text="'Заказ №' + ${order.number}"></b></div>
+  <div class="page-heading">
+    <span th:replace="~{fragments :: orderStatus(${order.status})}"></span>
+    <h1 th:text="${s == 'AWAITING_PAYMENT' ? 'Оформление заказа №' : 'Заказ №'} + ${order.number}"></h1>
+    <p th:text="${order.placeName} + ' · ' + ${order.address}"></p>
+  </div>
+
+  <div class="notice" th:if="${payment == 'failed' and s == 'AWAITING_PAYMENT'}">Оплата не прошла. Попробуйте ещё раз.</div>
+  <div class="notice" th:if="${payment == 'late'}">Оплата пришла после окончания брони. Деньги автоматически возвращаются на карту.</div>
+  <div class="notice success" th:if="${payment == 'success' and s == 'PAID'}">Оплата подтверждена. Код получения отправлен на вашу почту.</div>
+
+  <div class="order-layout">
+    <div class="order-main">
+      <!-- Ожидает оплаты: таймер, согласие с правилами, переход к оплате (4.6.5, 4.7.2) -->
+      <section class="panel" th:if="${s == 'AWAITING_PAYMENT' and reservationActive}">
+        <div class="reservation-timer"><span>Порции закреплены за вами ещё</span>
+          <b data-deadline th:attr="data-deadline=${order.reservedUntil.toEpochMilli()},data-now=${nowMillis}">03:00</b></div>
+        <form data-pay-form th:attr="data-order-id=${order.id}">
+          <h2>Правила отмены и возврата</h2>
+          <ul class="rules-list">
+            <li>Отменить заказ с возвратом денег можно только до начала выдачи.</li>
+            <li>Деньги за неполученный заказ автоматически не возвращаются.</li>
+            <li>Набор выдаётся по коду или QR-коду в заведении в окно выдачи.</li>
+          </ul>
+          <label class="checkbox agree"><input type="checkbox" name="agree" required> Я ознакомлен(а) с правилами</label>
+          <div class="form-error" role="alert" hidden></div>
+          <div class="form-actions"><button class="primary" type="submit" th:text="'Перейти к оплате ' + ${@money.of(order.amount)}"></button>
+            <button class="secondary" type="button" data-cancel-order>Отменить бронь</button></div>
+          <p class="info">Оплата картой Visa или Mastercard на странице учебной платёжной службы. Данные карты сервис не хранит.</p>
+        </form>
+      </section>
+      <section class="panel" th:if="${s == 'AWAITING_PAYMENT' and !reservationActive}">
+        <h2>Время на оплату истекло</h2><p>Порция вернулась в продажу. Можно забронировать набор снова, если порции ещё остались.</p>
+        <div class="form-actions"><a class="primary" th:href="@{/offers/{id}(id=${order.offerId})}">К набору</a><a class="secondary" href="/">В каталог</a></div>
+      </section>
+
+      <!-- Оплачен: код и QR-код (4.8.4) -->
+      <section class="panel pickup-code-panel" th:if="${s == 'PAID'}">
+        <div><h2>Код получения</h2><p>Назовите код или покажите QR-код сотруднику заведения.</p>
+          <b class="pickup-code" th:text="${order.pickupCode}"></b>
+          <p class="info">Дайте сотруднику проверить набор вместе с вами до подтверждения выдачи.</p></div>
+        <img class="pickup-qr" th:src="@{/orders/{id}/qr.png(id=${order.id})}" alt="QR-код заказа" width="220" height="220">
+      </section>
+      <section class="panel" th:if="${s == 'ISSUED'}">
+        <h2>Заказ получен</h2><p th:text="'Выдан ' + ${#temporals.format(order.issuedLocal(), 'dd.MM.yyyy в HH:mm')} + '. Спасибо, что спасаете еду!'"></p>
+      </section>
+      <section class="panel" th:if="${s == 'CANCELLED'}">
+        <h2>Заказ отменён</h2>
+        <p th:text="${order.cancelReason}"></p>
+        <p><small th:text="${order.cancelledByTitle()} + ' · ' + ${#temporals.format(order.cancelledLocal(), 'dd.MM.yyyy HH:mm')}"></small></p>
+        <p th:if="${order.refund.name() == 'NONE'}">Списания денег не было.</p>
+      </section>
+      <section class="panel" th:if="${s == 'EXPIRED'}">
+        <h2>Время получения истекло</h2>
+        <p>Заказ не был получен до конца окна выдачи. Деньги за неполученный заказ автоматически не возвращаются — при уважительной причине обратитесь в поддержку сервиса.</p>
+      </section>
+      <section class="panel refund-panel" th:if="${order.refund.name() != 'NONE'}">
+        <h2>Возврат денег</h2>
+        <span th:replace="~{fragments :: refundStatus(${order.refund})}"></span>
+        <p th:if="${order.refund.name() == 'PENDING'}">Возврат отправлен в платёжную службу. Мы напишем, когда деньги вернутся.</p>
+        <p th:if="${order.refund.name() == 'REFUNDED'}" th:text="${@money.of(order.amount)} + ' возвращено на карту.'"></p>
+        <p th:if="${order.refund.name() == 'FAILED'}">Автоматический возврат не прошёл. Администратор выполнит его вручную.</p>
+      </section>
+    </div>
+
+    <aside class="panel order-summary">
+      <h2>Состав заказа</h2>
+      <h3 th:text="${order.title} + ' × ' + ${order.quantity}"></h3>
+      <p th:text="${order.composition}"></p>
+      <p th:if="${order.allergens != null and !order.allergens.isBlank()}" th:text="'Аллергены: ' + ${order.allergens}"></p>
+      <dl>
+        <div><dt>Цена</dt><dd><span th:text="${@money.of(order.unitPrice)}"></span> <del th:text="${@money.of(order.originalPrice)}"></del></dd></div>
+        <div><dt>Сумма</dt><dd><b th:text="${@money.of(order.amount)}"></b></dd></div>
+        <div><dt>Где</dt><dd th:text="${order.placeName} + ', ' + ${order.address}"></dd></div>
+        <div th:if="${order.placePhone != null}"><dt>Телефон</dt><dd><a th:href="'tel:' + ${order.placePhone}" th:text="${order.placePhone}"></a></dd></div>
+        <div><dt>Когда</dt><dd th:text="${#temporals.format(order.pickupDate, 'dd.MM.yyyy')} + ', ' + ${#temporals.format(order.pickupStart, 'HH:mm')} + '–' + ${#temporals.format(order.pickupEnd, 'HH:mm')}"></dd></div>
+        <div th:if="${order.paidAt != null}"><dt>Оплачен</dt><dd th:text="${#temporals.format(order.paidLocal(), 'dd.MM.yyyy HH:mm')}"></dd></div>
+      </dl>
+      <button class="secondary danger-button" type="button" data-cancel-order th:if="${canCancel and s == 'PAID'}">Отменить заказ</button>
+      <p class="info" th:if="${s == 'PAID' and !canCancel}">Выдача уже началась — отменить заказ нельзя.</p>
+    </aside>
+  </div>
+</main><footer th:replace="~{fragments :: footer}"></footer><nav th:replace="~{fragments :: mobile}"></nav><div th:replace="~{fragments :: toast}"></div>
+<dialog id="cancel-dialog"><button class="dialog-close" data-close-dialog aria-label="Закрыть">×</button>
+  <h2 th:text="${order.status.name() == 'PAID' ? 'Отменить заказ?' : 'Отменить бронь?'}"></h2>
+  <p th:text="${order.status.name() == 'PAID' ? 'Порции вернутся в продажу, а ' + @money.of(order.amount) + ' — на вашу карту. Действие нельзя отменить.' : 'Порции вернутся в продажу.'}"></p>
+  <form id="cancel-form" th:attr="data-order-id=${order.id}"><div class="form-error" role="alert" hidden></div>
+    <div class="form-actions"><button class="primary" type="submit">Отменить</button><button class="secondary" type="button" data-close-dialog>Не отменять</button></div></form>
+</dialog>
+<script type="module" th:src="@{/js/orders.js}"></script>
+</body></html>

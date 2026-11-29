@@ -49,3 +49,76 @@ body:not(.admin-body)>.admin-top,body:not(.admin-body)>.admin-sidebar{display:no
 @media(max-width:850px){.offer-page-grid{grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr);gap:18px}.offer-purchase-card{padding:20px}.how-to-card{padding:18px}.how-to-grid{gap:8px}.how-to-grid article{padding:11px}}
 @media(max-width:650px){.offer-page{padding:4px 16px 26px}.offer-page-grid{grid-template-columns:1fr}.offer-page-left{gap:14px}.offer-hero-photo{aspect-ratio:1.35}.offer-purchase-card{position:static;grid-row:1;padding:20px}.offer-purchase-card h1{font-size:25px}.how-to-grid{grid-template-columns:1fr}.how-to-grid article{min-height:0}.how-to-grid article>span{margin-bottom:6px}.offer-green-note{padding:18px}.offer-back{margin-bottom:14px}}
 @media(max-width:650px){.offer-page-footer{padding:22px 16px 0;grid-template-columns:1fr;text-align:center;gap:14px}.offer-page-footer>nav{justify-content:center;flex-wrap:wrap;gap:12px}.offer-footer-bottom{grid-column:auto;flex-wrap:wrap;justify-content:center}.offer-footer-bottom nav{margin:6px 0 0;justify-content:center;width:100%;flex-wrap:wrap}}
+
+/* ===== Заказы, оплата, выдача, администрирование (ТЗ 4.6–4.15) ===== */
+/* Цвета статусов заказа — одинаковые на всех страницах (ТЗ 8.1.3, 8.2) */
+.order-status,.refund-status{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:30px;font-size:11px;font-weight:700;line-height:1.4;white-space:nowrap}
+.order-status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.order-status.yellow,.refund-status.yellow{background:#fff3c4;color:#7a5a00}
+.order-status.blue{background:#dfeaff;color:#1f4fa3}
+.order-status.green,.refund-status.green{background:#e6f5e5;color:var(--green)}
+.order-status.red,.refund-status.red{background:#ffe0df;color:#b61515}
+.order-status.grey{background:#eceef2;color:#4d5560}
+.refund-status{margin-top:6px}
+.notice.success{background:#e6f5e5;color:var(--green)}
+.danger,.danger-button{color:var(--red)!important}
+.toolbar-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.order-layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+.order-main{display:grid;gap:24px}
+.order-summary h2{font-size:20px;margin-bottom:12px}.order-summary h3{margin-bottom:6px}
+.order-summary dl,.issue-card dl{display:grid;gap:10px;margin:18px 0}
+.order-summary dl div,.issue-card dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.order-summary dt,.issue-card dt{color:var(--muted);font-size:12px}.order-summary dd,.issue-card dd{margin:0;text-align:right}
+.order-summary .danger-button{width:100%;margin-top:8px}
+.reservation-timer{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff3c4;color:#7a5a00;border-radius:12px;padding:16px 20px;margin-bottom:24px}
+.reservation-timer b{font:700 34px/1 Arial,sans-serif;letter-spacing:2px}
+.reservation-timer.urgent{background:#ffe0df;color:#b61515}
+.rules-list{margin:12px 0 16px;padding-left:20px;color:var(--muted)}.rules-list li{margin:4px 0}
+.checkbox.agree{display:flex;align-items:center;gap:10px;font-weight:600;margin:12px 0}
+.checkbox.agree input{width:20px;height:20px}
+.pickup-code-panel{display:flex;align-items:center;justify-content:space-between;gap:24px}
+.pickup-code{display:block;font:800 44px/1.1 Arial,sans-serif;letter-spacing:10px;color:#1f4fa3;margin:16px 0}
+.pickup-qr{border-radius:12px;border:1px solid var(--line);width:220px;height:220px;flex:none}
+.orders-table td{vertical-align:top}
+.orders-table .order-link{display:flex;flex-direction:column;color:var(--ink)}
+.orders-table .order-link span{color:var(--green)}
+.orders-table .active-row{background:#fbfcff}
+.period-switch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:20px 0 0;font-size:12px;color:var(--muted)}
+.period-switch label{position:relative;padding:6px 14px;border-radius:30px;background:white;font-weight:700;cursor:pointer;color:var(--ink)}
+.period-switch label.active{background:var(--green);color:white}
+.period-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.admin-filters label{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
+.admin-filters input[type=date]{background:var(--tint);border:0;border-radius:8px;padding:8px;font-size:12px}
+/* Выдача заказа: крупные элементы для телефона сотрудника (ТЗ 5.5.2) */
+.issue-layout{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.code-input{font:700 32px/1.2 Arial,sans-serif;letter-spacing:12px;text-align:center;width:100%;padding:14px;border:1px solid #dce3ed;border-radius:12px}
+.issue-page label{display:block;font-weight:600;margin-bottom:8px}
+.scanner{margin-top:16px;display:grid;gap:12px}.scanner video{width:100%;border-radius:12px;background:#000;max-height:320px;object-fit:cover}
+.issue-card h2{margin:12px 0 4px}
+.issue-card .primary{flex:1}
+/* Учебная платёжная служба — отдельное оформление «чужой» страницы */
+.pay-body{background:#eef1f6;font-family:Arial,sans-serif}
+.pay-page{max-width:440px;margin:0 auto;padding:40px 16px}
+.pay-brand{display:flex;align-items:baseline;gap:10px;margin-bottom:20px}.pay-brand b{font-size:26px;color:#3a2e8f}.pay-brand span{color:#6b7280;font-size:13px}
+.pay-card{background:white;border-radius:14px;padding:28px;box-shadow:0 8px 24px #1d1d4a14}
+.pay-merchant{font-size:13px}.pay-amount{font:700 34px/1.2 Arial,sans-serif;color:#111;margin:6px 0 20px}
+.pay-card label{display:block;font-size:12px;font-weight:600;margin:14px 0 6px;color:#374151}
+.pay-card input{width:100%;padding:12px 14px;border:1px solid #d1d5db;border-radius:8px;font-size:16px}
+.pay-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pay-button{display:block;width:100%;margin-top:22px;padding:14px;border-radius:10px;background:#3a2e8f;color:white;font-weight:700;font-size:15px;text-align:center}
+.pay-button:hover{background:#2b2270}
+.pay-test-cards{margin-top:18px;font-size:12px;color:#6b7280}.pay-test-cards p{margin:4px 0;font-size:12px}
+.pay-note{text-align:center;font-size:11px;margin-top:16px}
+.pay-card .form-error{margin-top:14px}
+@media(max-width:850px){
+.order-layout,.issue-layout{grid-template-columns:1fr}
+.pickup-code-panel{flex-direction:column;align-items:flex-start}
+.pickup-qr{align-self:center}
+}
+@media(max-width:600px){
+.pickup-code{font-size:36px;letter-spacing:7px}
+.reservation-timer b{font-size:28px}
+.seller-toolbar .toolbar-actions{width:100%}
+.seller-toolbar .toolbar-actions a{flex:1}
+}
+.seller-toolbar .secondary{background:white}

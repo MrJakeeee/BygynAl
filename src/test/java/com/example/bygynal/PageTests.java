@@ -18,12 +18,13 @@ import static org.hamcrest.Matchers.*;
 class PageTests {
     @Autowired MockMvc mvc; @Autowired Users users; @Autowired Challenges challenges; @Autowired JdbcTemplate jdbc;
     @BeforeEach void clear() {
+        jdbc.update("delete from code_attempts"); jdbc.update("delete from email_outbox"); jdbc.update("delete from payments"); jdbc.update("delete from orders");
         jdbc.update("delete from offer_photos"); jdbc.update("delete from offers");
         jdbc.update("delete from admin_audit"); challenges.deleteAll(); users.deleteAll(); jdbc.update("delete from establishments");
     }
-    /** Каталог читает предложения из базы, поэтому для проверки витрины кладём два набора на сегодня. */
+    /** Каталог читает предложения из базы, поэтому для проверки витрины кладём два набора на завтра (сегодняшние к вечеру уже не продаются). */
     void seedCatalog() {
-        var today=java.sql.Date.valueOf(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Bishkek")));
+        var today=java.sql.Date.valueOf(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Bishkek")).plusDays(1));
         String place="insert into establishments (id, name, address, place_type) values (?,?,?,?)";
         String offer="insert into offers (id, establishment_id, title, composition, original_price, price, total_portions, remaining, pickup_date, pickup_start, pickup_end) values (?,?,?,?,?,?,5,5,?,?,?)";
         UUID bakery=UUID.randomUUID(), cafe=UUID.randomUUID();

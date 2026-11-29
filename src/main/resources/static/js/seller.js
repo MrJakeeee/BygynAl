@@ -89,3 +89,25 @@ document.querySelector('#withdraw-form')?.addEventListener('submit', e => {
     location.reload();
   });
 });
+
+// Период статистики кабинета: переключается сразу.
+document.querySelectorAll('.period-switch input').forEach(input => input.addEventListener('change', () => input.form.submit()));
+
+// ТЗ 4.4.7: отмена предложения с оплаченными заказами — возврат денег покупателям.
+let cancelOfferId = null;
+const cancelOfferDialog = document.querySelector('#cancel-offer-dialog');
+document.querySelectorAll('[data-cancel-offer]').forEach(b => b.addEventListener('click', () => {
+  cancelOfferId = b.dataset.cancelOffer;
+  document.querySelector('#cancel-offer-description').textContent = '«' + b.dataset.title + '»: оплаченных заказов — ' + b.dataset.paid
+    + '. Все они будут отменены, покупатели получат письмо и возврат денег. Отменить можно не позднее чем за час до начала выдачи.';
+  cancelOfferDialog.querySelector('.form-error').hidden = true;
+  cancelOfferDialog.showModal();
+}));
+document.querySelector('#cancel-offer-form')?.addEventListener('submit', e => {
+  e.preventDefault();
+  submit(e.target, async () => {
+    const result = await api('/seller/offers/' + encodeURIComponent(cancelOfferId) + '/cancel', 'POST', {reason: e.target.elements.reason.value});
+    toast(result.message);
+    location.reload();
+  });
+});

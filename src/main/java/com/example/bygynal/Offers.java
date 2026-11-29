@@ -1,6 +1,5 @@
 package com.example.bygynal;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
@@ -30,11 +29,8 @@ public class Offers {
     private final Images images;
     private final Clock clock;
 
-    @Autowired
-    public Offers(JdbcTemplate jdbc, Images images) { this(jdbc, images, Clock.system(BISHKEK)); }
-
-    /** Для тестов: можно подставить «часы» с нужным временем. */
-    Offers(JdbcTemplate jdbc, Images images, Clock clock) { this.jdbc = jdbc; this.images = images; this.clock = clock; }
+    /** Часы приложения (TimeConfig); в тестах их можно подменить. */
+    public Offers(JdbcTemplate jdbc, Images images, Clock clock) { this.jdbc = jdbc; this.images = images; this.clock = clock; }
 
     /** Поля формы приходят строками: так мы сами проверяем их и показываем понятные ошибки на русском. */
     public record Form(String title, String composition, String allergens, String originalPrice, String price,
@@ -80,9 +76,10 @@ public class Offers {
             UUID id = rs.getObject("id", UUID.class);
             int remaining = rs.getInt("remaining");
             LocalDate date = rs.getObject("pickup_date", LocalDate.class);
-            LocalTime[] hours = parseBusinessHours(rs.getString("establishment_hours"));
-            LocalTime start = hours == null ? rs.getObject("pickup_start", LocalTime.class) : hours[0];
-            LocalTime end = hours == null ? rs.getObject("pickup_end", LocalTime.class) : hours[1];
+            // Окно выдачи сохраняется в предложении при размещении: это часы работы заведения в тот момент.
+            // После первой продажи оно не меняется, даже если заведение изменит часы работы (заказы уже оплачены на это время).
+            LocalTime start = rs.getObject("pickup_start", LocalTime.class);
+            LocalTime end = rs.getObject("pickup_end", LocalTime.class);
             Status status = rs.getBoolean("withdrawn") ? Status.WITHDRAWN
                 : !now.isBefore(LocalDateTime.of(date, end)) ? Status.FINISHED
                 : remaining == 0 ? Status.SOLD_OUT : Status.ACTIVE;
@@ -102,6 +99,7 @@ public class Offers {
 
     @Transactional
     public UUID create(UUID establishmentId, Form f, List<MultipartFile> photos) {
+        checkNotBlocked(establishmentId);
         LocalTime[] hours = businessHours(establishmentId);
         Checked c = check(f, hours[0], hours[1]);
         checkPickupDate(c);
@@ -125,10 +123,13 @@ public class Offers {
         lock(establishmentId, offerId);
         View old = get(establishmentId, offerId);
         if (!old.editable()) throw new ApiError(409, "Снятое или завершённое предложение изменить нельзя");
+        checkNotBlocked(establishmentId);
         LocalTime[] hours = businessHours(establishmentId);
         Checked c = check(f, hours[0], hours[1]);
         int sold = old.sold();
         if (sold > 0) {
+            // Окно выдачи у проданных заказов зафиксировано: новые часы работы к ним не применяются.
+            c = new Checked(c.title, c.composition, c.allergens, c.originalPrice, c.price, c.portions, c.date, old.pickupStart(), old.pickupEnd());
             // После первой продажи покупатели уже заплатили по этой цене и рассчитывают на это время.
             boolean changed = c.price.compareTo(old.price()) != 0 || c.originalPrice.compareTo(old.originalPrice()) != 0
                 || !c.date.equals(old.pickupDate());
@@ -165,8 +166,26 @@ public class Offers {
         jdbc.update("update offers set withdrawn = true where id = ?", offerId);
     }
 
+    /** Администратор снимает любое предложение с указанием причины (ТЗ 4.15.3). Оплаченные заказы остаются в силе. */
+    @Transactional
+    public void withdrawByAdmin(UUID offerId, String reason) {
+        if (reason == null || reason.isBlank()) throw new ApiError(400, "Укажите причину снятия");
+        if (reason.trim().length() > 300) throw new ApiError(400, "Причина — не длиннее 300 символов");
+        int changed = jdbc.update("update offers set withdrawn = true, withdraw_reason = ? where id = ? and withdrawn = false", reason.trim(), offerId);
+        if (changed == 0) {
+            Integer exists = jdbc.queryForObject("select count(*) from offers where id = ?", Integer.class, offerId);
+            throw exists != null && exists > 0 ? new ApiError(409, "Предложение уже снято с продажи") : new ApiError(404, "Предложение не найдено");
+        }
+    }
+
+    /** Заблокированное заведение не размещает и не меняет предложения (ТЗ 4.3.3). */
+    private void checkNotBlocked(UUID establishmentId) {
+        Boolean blocked = jdbc.query("select blocked from establishments where id = ?", rs -> rs.next() ? rs.getBoolean(1) : null, establishmentId);
+        if (Boolean.TRUE.equals(blocked)) throw new ApiError(403, "Заведение заблокировано администратором. Обратитесь в поддержку сервиса");
+    }
+
     /**
-     * Блокируем строку до конца транзакции. Позже бронирование будет уменьшать remaining,
+     * Блокируем строку до конца транзакции: бронирование уменьшает remaining,
      * и без блокировки изменение количества порций могло бы потерять чужую продажу.
      */
     private void lock(UUID establishmentId, UUID offerId) {

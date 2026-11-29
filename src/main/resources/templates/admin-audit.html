@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Журнал действий')}"></head>
+<body class="admin-body">
+<aside th:replace="~{fragments :: adminSidebar}"></aside>
+<div class="admin-main"><header th:replace="~{fragments :: adminTop}"></header>
+<main class="admin-content">
+  <div class="page-heading admin-title"><div><span class="badge">ЖУРНАЛ</span><h1>Журнал действий администраторов</h1><p>Кто, когда и что сделал. Последние 300 записей.</p></div></div>
+  <section class="panel table-panel"><div class="table-scroll"><table class="orders-table">
+    <thead><tr><th>Когда</th><th>Кто</th><th>Действие</th><th>Объект</th><th>Причина</th></tr></thead>
+    <tbody>
+      <tr th:each="e : ${entries}">
+        <td th:text="${#temporals.format(e.occurred_at, 'dd.MM.yyyy HH:mm')}"></td>
+        <td th:text="${e.actor ?: '—'}"></td>
+        <td th:text="${@auditActions.title(e.action)}"></td>
+        <td><small th:text="${e.target_id}"></small></td>
+        <td th:text="${e.details ?: ''}"></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(entries)}"><td colspan="5" class="empty"><h3>Записей пока нет</h3></td></tr>
+    </tbody></table></div></section>
+</main><footer th:replace="~{fragments :: footer}"></footer></div>
+<div th:replace="~{fragments :: toast}"></div>
+<dialog th:replace="~{fragments :: actionDialog}"></dialog>
+<script type="module" th:src="@{/js/admin.js}"></script>
+</body></html>

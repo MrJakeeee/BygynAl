@@ -50,7 +50,7 @@ document.querySelectorAll('[data-admin-create]').forEach(b=>b.addEventListener('
   createAction=b.dataset.adminCreate;let html='';
   try{
     if(createAction==='establishment'){document.querySelector('#create-title').textContent='Новое заведение';html=input('name','Название','text','maxlength="160"')+input('address','Адрес','text','maxlength="300"');}
-    else{const places=await api('/admin/establishments');if(!places.length){toast('Сначала создайте заведение');document.querySelector('#establishments').scrollIntoView();return;}
+    else{const places=await api('/admin/establishments');if(!places.length){toast('Сначала создайте заведение');setTimeout(()=>location.href='/admin/establishments',1200);return;}
       document.querySelector('#create-title').textContent='Новый сотрудник';html=input('name','Имя','text','maxlength="100"')+input('email','Электронная почта','email','maxlength="254"')+input('phone','Телефон','tel','maxlength="25" pattern="\\+?[0-9 ()\\-]{7,25}"')+'<label for="create-establishment">Заведение</label><select id="create-establishment" name="establishmentId" required>'+places.map(p=>'<option value="'+safe(p.id)+'">'+safe(p.name)+'</option>').join('')+'</select><p class="dialog-description">Временный пароль отправим на e-mail сотрудника. При первом входе его нужно сменить.</p>';
     }
     document.querySelector('#create-fields').innerHTML=html;document.querySelector('#create-form .form-error').hidden=true;createDialog.showModal();

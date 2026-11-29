@@ -46,3 +46,20 @@ app:
   resend-seconds: 60
   login-max-attempts: 5
   lock-minutes: 15
+  # Заказы (ТЗ 6.6): сроки и лимиты задаются здесь, а не в коде.
+  orders:
+    reservation-minutes: 3        # бронь на оплату
+    booking-stop-minutes: 30      # бронирование закрывается за 30 минут до конца выдачи
+    offer-cancel-minutes: 60      # сотрудник отменяет предложение с оплаченными заказами не позднее чем за час до выдачи
+    reminder-minutes: 30          # напоминание покупателю до начала выдачи
+    max-quantity: 5               # порций одного набора в одном заказе
+    code-max-failures: 10         # неверных кодов за code-window-minutes → блокировка проверки
+    code-window-minutes: 15
+    code-lock-minutes: 15
+  mail-max-attempts: 10
+  # Секрет подписи подтверждений платёжной службы (HMAC-SHA256). В продуктивной среде — только через переменную окружения.
+  payment:
+    secret: ${PAYMENT_SECRET:bugunal-training-payment-secret}
+  scheduler:
+    enabled: true
+    delay-ms: 5000                # планировщик — каждые 5 секунд

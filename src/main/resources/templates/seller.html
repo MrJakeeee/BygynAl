@@ -10,13 +10,22 @@
     <div><span class="badge green">Кабинет заведения · Бишкек</span><h1 th:text="${place.name}"></h1><p th:text="${place.address}"></p><p class="seller-business-hours" th:if="${place.openingHours != null}" th:text="'Часы работы: ' + ${place.openingHours}"></p><p class="seller-business-hours missing" th:if="${place.openingHours == null}">Часы работы не указаны · <a href="/seller/establishment">Заполнить</a></p><small th:text="'Сотрудник: ' + ${account.name}"></small></div>
     <a class="secondary" href="/seller/establishment">Настройки профиля ↗</a>
   </section>
-  <div class="seller-toolbar"><div><h2>Всё для вашей смены</h2><p>Предложения, остатки и сведения о заведении</p></div><a class="primary" href="/seller/offers/new">+ Новое предложение</a></div>
+  <div class="notice" th:if="${placeBlocked}">Заведение заблокировано администратором: предложения сняты с витрины, новые размещать нельзя. Уже оплаченные заказы выдаются как обычно.</div>
+  <div class="seller-toolbar"><div><h2>Всё для вашей смены</h2><p>Предложения, заказы, выдача и статистика</p></div>
+    <div class="toolbar-actions"><a class="secondary" href="/seller/issue">Выдать заказ</a><a class="secondary" href="/seller/orders">Заказы на сегодня</a><a class="primary" href="/seller/offers/new" th:unless="${placeBlocked}">+ Новое предложение</a></div></div>
   <div class="notice" th:if="${!place.complete()}">Заполните сведения о заведении: тип, телефон и часы работы. Покупатели видят их на странице набора. <a href="/seller/establishment">Заполнить</a></div>
+  <form class="period-switch" method="get" action="/seller" aria-label="Период статистики">
+    <span>Статистика за</span>
+    <label th:classappend="${period == 'today'} ? 'active'"><input type="radio" name="period" value="today" th:checked="${period == 'today'}">сегодня</label>
+    <label th:classappend="${period == 'week'} ? 'active'"><input type="radio" name="period" value="week" th:checked="${period == 'week'}">7 дней</label>
+    <label th:classappend="${period == 'month'} ? 'active'"><input type="radio" name="period" value="month" th:checked="${period == 'month'}">30 дней</label>
+    <noscript><button class="secondary" type="submit">Показать</button></noscript>
+  </form>
   <div class="stats-grid four">
-    <section class="stat"><span>Активных предложений</span><b th:text="${activeCount}">0</b><small>Доступно на витрине</small></section>
-    <section class="stat"><span>Продано порций</span><b th:text="${soldCount}">0</b><small>По всем предложениям</small></section>
-    <section class="stat"><span>Выдано порций</span><b>—</b><small>Появится вместе с выдачей заказов</small></section>
-    <section class="stat"><span>Выручка</span><b>— <small>сом</small></b><small>Появится вместе с оплатой</small></section>
+    <section class="stat"><span>Активных предложений</span><b th:text="${activeCount}">0</b><small>Доступно на витрине сейчас</small></section>
+    <section class="stat"><span>Продано порций</span><b th:text="${stats.sold}">0</b><small>Оплачено и выдано за период</small></section>
+    <section class="stat"><span>Выдано порций</span><b th:text="${stats.issued}">0</b><small th:text="'Неявок: ' + ${stats.noShowPercent()} + '%'">Неявок: 0%</small></section>
+    <section class="stat"><span>Выручка</span><b th:text="${@money.of(stats.revenue)}">0 сом</b><small>По выданным и истёкшим заказам</small></section>
   </div>
   <div class="section-heading"><div><h2>Управление предложениями</h2><p>Наборы вашего заведения и остатки порций</p></div><span class="badge" th:text="'Всего: ' + ${#lists.size(offers)}"></span></div>
   <section class="panel table-panel"><div class="table-scroll"><table class="offers-table">
@@ -24,15 +33,16 @@
     <tbody>
       <tr th:each="o : ${offers}" th:classappend="${o.editable() ? '' : 'muted-row'}">
         <td><div class="offer-cell"><img th:if="${!#lists.isEmpty(o.photoIds)}" th:src="@{'/api/seller/images/' + ${o.photoIds[0]}}" alt=""><div><h3 th:text="${o.title}"></h3><small th:text="${o.composition}"></small></div></div></td>
-        <td><b th:text="${#numbers.formatDecimal(o.price, 1, 'WHITESPACE', 2, 'COMMA')} + ' сом'"></b><br><small class="old-price" th:text="${#numbers.formatDecimal(o.originalPrice, 1, 'WHITESPACE', 2, 'COMMA')}"></small> <span class="badge peach" th:text="'−' + ${o.discount()} + '%'"></span></td>
+        <td><b th:text="${@money.of(o.price)}"></b><br><small class="old-price" th:text="${@money.of(o.originalPrice)}"></small> <span class="badge peach" th:text="'−' + ${o.discount()} + '%'"></span></td>
         <td><span th:text="${o.remaining} + ' из ' + ${o.totalPortions}"></span><div class="stock-bar"><i th:style="'width:' + ${o.totalPortions == 0 ? 0 : o.remaining * 100 / o.totalPortions} + '%'"></i></div></td>
         <td><span class="badge" th:classappend="${o.status.name() == 'ACTIVE' ? 'green' : (o.status.name() == 'SOLD_OUT' ? 'peach' : '')}" th:text="${o.status.title}"></span></td>
-        <td class="actions"><a th:if="${o.editable()}" class="text-button" th:href="@{'/seller/offers/' + ${o.id}}">Изменить</a><button th:if="${o.editable()}" class="text-button danger" th:attr="data-withdraw=${o.id},data-title=${o.title}">Снять</button><small th:unless="${o.editable()}">—</small></td>
+        <td class="actions"><a th:if="${o.editable()}" class="text-button" th:href="@{'/seller/offers/' + ${o.id}}">Изменить</a><button th:if="${o.editable()}" class="text-button danger" th:attr="data-withdraw=${o.id},data-title=${o.title}">Снять</button><button th:if="${paidOrders.get(o.id) != null}" class="text-button danger" th:attr="data-cancel-offer=${o.id},data-title=${o.title},data-paid=${paidOrders.get(o.id)}" th:text="'Отменить заказы (' + ${paidOrders.get(o.id)} + ')'"></button><small th:if="${!o.editable() and paidOrders.get(o.id) == null}">—</small></td>
       </tr>
       <tr th:if="${#lists.isEmpty(offers)}"><td colspan="5"><div class="empty"><img src="/assets/s2-imgContainer15.svg" alt=""><h3>Здесь будут ваши предложения</h3><p>Разместите первый набор: укажите состав, цену со скидкой, количество порций и дату выдачи.</p><a class="primary" href="/seller/offers/new">+ Новое предложение</a></div></td></tr>
     </tbody></table></div></section>
   </div>
 </main><footer th:replace="~{fragments :: footer}"></footer><nav th:replace="~{fragments :: mobile}"></nav><div th:replace="~{fragments :: toast}"></div>
+<dialog id="cancel-offer-dialog"><button class="dialog-close" data-close-dialog aria-label="Закрыть">×</button><h2>Отменить предложение и оплаченные заказы?</h2><p id="cancel-offer-description"></p><form id="cancel-offer-form"><label for="cancel-offer-reason">Причина для покупателей</label><input id="cancel-offer-reason" name="reason" maxlength="300" required placeholder="Например: закончились продукты"><div class="form-error" role="alert" hidden></div><div class="form-actions"><button class="primary" type="submit">Отменить заказы и вернуть деньги</button><button class="secondary" type="button" data-close-dialog>Не отменять</button></div></form></dialog>
 <dialog id="withdraw-dialog"><button class="dialog-close" data-close-dialog aria-label="Закрыть">×</button><h2>Снять предложение с продажи?</h2><p id="withdraw-description"></p><form id="withdraw-form"><div class="form-error" role="alert" hidden></div><div class="form-actions"><button class="primary" type="submit">Снять с продажи</button><button class="secondary" type="button" data-close-dialog>Отмена</button></div></form></dialog>
 <script type="module" th:src="@{/js/seller.js}"></script>
 </body></html>

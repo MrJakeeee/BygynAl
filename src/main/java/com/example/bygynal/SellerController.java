@@ -21,9 +21,10 @@ public class SellerController {
     private final Establishments establishments;
     private final Offers offers;
     private final Images images;
+    private final Orders orders;
 
-    public SellerController(AuthService auth, Establishments establishments, Offers offers, Images images) {
-        this.auth = auth; this.establishments = establishments; this.offers = offers; this.images = images;
+    public SellerController(AuthService auth, Establishments establishments, Offers offers, Images images, Orders orders) {
+        this.auth = auth; this.establishments = establishments; this.offers = offers; this.images = images; this.orders = orders;
     }
 
     private UUID establishmentId(Authentication a) {
@@ -82,6 +83,31 @@ public class SellerController {
     Object withdraw(Authentication a, @PathVariable UUID id) {
         offers.withdraw(establishmentId(a), id);
         return AuthController.message("Предложение снято с продажи. Оплаченные заказы будут выданы как обычно");
+    }
+
+    public record CancelOffer(String reason) {}
+
+    /** ТЗ 4.4.7: заведение не может выдать заказы — отменить предложение с возвратом денег покупателям. */
+    @PostMapping("/offers/{id}/cancel")
+    Object cancelOffer(Authentication a, @PathVariable UUID id, @RequestBody(required = false) CancelOffer body) {
+        int cancelled = orders.cancelOffer(establishmentId(a), id, "SELLER", AuthController.id(a), body == null ? null : body.reason());
+        return AuthController.message("Предложение отменено. Отменено заказов: " + cancelled + ". Покупателям вернутся деньги и придёт письмо");
+    }
+
+    // ---------- выдача заказа (ТЗ 4.9) ----------
+
+    public record Check(String code, UUID orderId) {}
+
+    /** Проверка кода или QR-кода: находит оплаченный заказ своего заведения на сегодня. */
+    @PostMapping("/orders/check")
+    Object check(Authentication a, @RequestBody Check body) {
+        return orders.check(AuthController.id(a), establishmentId(a), body.code(), body.orderId());
+    }
+
+    @PostMapping("/orders/{id}/issue")
+    Object issue(Authentication a, @PathVariable UUID id) {
+        orders.issue(AuthController.id(a), establishmentId(a), id);
+        return AuthController.message("Заказ выдан");
     }
 }
 
