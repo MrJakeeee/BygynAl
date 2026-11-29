@@ -4,37 +4,100 @@
 <body><header th:replace="~{fragments :: header}"></header>
 <main class="page catalog-page">
   <div class="location-bar"><span><img src="/assets/s0-imgContainer.svg" alt="">Бишкек, Кыргызстан</span><span class="badge green">● Только самовывоз</span></div>
-  <section class="hero">
-    <span class="badge green"><img src="/assets/s0-imgContainer1.svg" alt="">Осознанное потребление</span>
-    <h1>Вкусная еда со скидкой<br>— <em>забери сегодня</em></h1>
-    <p>Кафе и пекарни Бишкека продают оставшуюся к концу дня еду дешевле. Оплатите онлайн и заберите в удобное время.</p>
-    <div class="benefits"><span><img src="/assets/s0-imgContainer2.svg" alt="">Выгодные наборы</span><span><img src="/assets/s0-imgContainer3.svg" alt="">Местные заведения</span><span><img src="/assets/s0-imgContainer4.svg" alt="">Еда не пропадает</span></div>
+
+  <section class="hero" th:classappend="${highlights != null} ? 'with-stats'">
+    <div class="hero-text">
+      <span class="badge green"><img src="/assets/s0-imgContainer1.svg" alt="">Осознанное потребление</span>
+      <h1>Вкусная еда со скидкой<br>— <em>забери сегодня</em></h1>
+      <p>Кафе и пекарни Бишкека продают оставшуюся к концу дня еду дешевле. Оплатите онлайн и заберите в удобное время.</p>
+      <div class="hero-actions"><a class="primary" href="#catalog">Смотреть наборы <span>↓</span></a><a class="secondary" href="#how">Как это работает</a></div>
+    </div>
+    <div class="hero-stats" th:if="${highlights != null}" aria-label="Итоги сервиса">
+      <div><b th:text="${#numbers.formatInteger(highlights.savedPortions, 1, 'WHITESPACE')}">0</b><small>порций еды спасено</small></div>
+      <div><b th:text="${@money.of(highlights.savedMoney)}">0 сом</b><small>сэкономили покупатели</small></div>
+      <div><b th:text="${highlights.partners}">0</b><small>заведений-партнёров</small></div>
+      <div><b th:text="${highlights.availableNow}">0</b><small>наборов можно купить сейчас</small></div>
+    </div>
   </section>
-  <form class="catalog-filters" method="get" action="/" role="search">
-    <div class="search-box"><img src="/assets/s0-imgContainer5.svg" alt=""><input name="q" aria-label="Поиск набора или заведения" placeholder="Поиск по названию набора, составу или заведению" th:value="${q}"><button type="button" data-clear-search aria-label="Очистить поиск"><img src="/assets/s0-imgContainer6.svg" alt=""></button></div>
-    <div class="category-tabs" aria-label="Тип заведения">
-      <label th:classappend="${type == '' ? 'active' : ''}"><input type="radio" name="type" value="" th:checked="${type == ''}"><span>Все</span></label>
-      <label th:each="option : ${types}" th:classappend="${type == option ? 'active' : ''}"><input type="radio" name="type" th:value="${option}" th:checked="${type == option}"><span th:text="${option}"></span></label>
+
+  <section class="ending-soon" th:if="${endingSoon != null and !#lists.isEmpty(endingSoon)}" aria-labelledby="ending-title">
+    <div class="section-heading"><h2 id="ending-title">Успей забрать сегодня</h2><span>Бронирование скоро закроется</span></div>
+    <div class="ending-grid">
+      <a class="ending-card" th:each="offer : ${endingSoon}" th:href="@{/offers/{id}(id=${offer.id})}">
+        <img th:src="${offer.imageUrl != null ? offer.imageUrl : '/assets/s0-img.png'}" th:alt="${offer.title}">
+        <div>
+          <small th:text="${offer.placeName}"></small>
+          <h3 th:text="${offer.title}"></h3>
+          <p><b th:text="${@money.of(offer.price)}"></b> <del th:text="${@money.of(offer.original)}"></del></p>
+          <span class="countdown" th:attr="data-countdown=${offer.bookingUntil}">Бронь до <span th:text="${#temporals.format(offer.bookingUntil, 'HH:mm')}"></span></span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="best-deal" th:if="${bestDeal != null}">
+    <img th:src="${bestDeal.imageUrl != null ? bestDeal.imageUrl : '/assets/s0-img.png'}" th:alt="${bestDeal.title}">
+    <div>
+      <span class="badge peach" th:text="'Лучшая скидка дня · −' + ${bestDeal.discount()} + '%'"></span>
+      <h2 th:text="${bestDeal.title}"></h2>
+      <p th:text="${bestDeal.placeName + ' · ' + bestDeal.composition}"></p>
+      <p class="deal-price"><b th:text="${@money.of(bestDeal.price)}"></b> <del th:text="${@money.of(bestDeal.original)}"></del></p>
+      <a class="primary" th:href="@{/offers/{id}(id=${bestDeal.id})}">Забрать со скидкой <span>↗</span></a>
+    </div>
+  </section>
+
+  <form class="catalog-filters" id="catalog" method="get" action="/#catalog" role="search">
+    <div class="search-box"><img src="/assets/s0-imgContainer5.svg" alt=""><input name="q" aria-label="Поиск набора или заведения" placeholder="Поиск по названию набора, составу, категории или заведению" th:value="${q}"><button type="button" data-clear-search aria-label="Очистить поиск"><img src="/assets/s0-imgContainer6.svg" alt=""></button></div>
+    <div class="category-tabs category-chips" role="radiogroup" aria-label="Категория">
+      <label th:classappend="${category == '' ? 'active' : ''}"><input type="radio" name="category" value="" th:checked="${category == ''}"><span>Все</span></label>
+      <label th:each="c : ${categories}" th:classappend="${category == c.id.toString() ? 'active' : ''}"><input type="radio" name="category" th:value="${c.id}" th:checked="${category == c.id.toString()}"><span th:replace="~{fragments :: categoryIcon(${c.icon})}"></span><span th:text="${c.name}"></span><small th:if="${c.offers > 0}" th:text="${c.offers}"></small></label>
     </div>
     <div class="filter-row">
+      <label>Заведение<select name="type" aria-label="Тип заведения"><option value="">Все</option><option th:each="option : ${types}" th:value="${option}" th:text="${option}" th:selected="${type == option}"></option></select></label>
       <label>Цена от<input type="number" min="0" step="0.01" name="min" th:value="${min}" placeholder="0" aria-label="Минимальная цена в сомах"></label>
       <label>до<input type="number" min="0" step="0.01" name="max" th:value="${max}" placeholder="Любая" aria-label="Максимальная цена в сомах"><span>сом</span></label>
       <label>Выдача до<input type="time" name="until" th:value="${until}"></label>
       <label class="sort">Сортировка<select name="sort"><option value="time" th:selected="${sort == 'time'}">По началу выдачи</option><option value="price" th:selected="${sort == 'price'}">Сначала дешевле</option><option value="discount" th:selected="${sort == 'discount'}">По размеру скидки</option></select></label>
-      <button class="primary" type="submit">Показать</button><a href="/" class="text-link">Сбросить</a>
+      <button class="primary" type="submit">Показать</button><a href="/#catalog" class="text-link">Сбросить</a>
     </div>
   </form>
-  <div class="section-heading"><h2>Предложения на витрине <span class="badge" th:text="${#lists.size(offers)} + ' наборов'"></span></h2><span>Бишкек</span></div>
+
+  <div class="section-heading"><h2>Предложения на витрине <span class="badge" th:text="${offers.total} + ' ' + (${offers.total % 10 == 1 and offers.total % 100 != 11} ? 'набор' : (${offers.total % 10 >= 2 and offers.total % 10 <= 4 and (offers.total % 100 < 12 or offers.total % 100 > 14)} ? 'набора' : 'наборов'))"></span></h2><span>Бишкек</span></div>
   <div class="offer-grid">
-    <article class="offer-card" th:each="offer : ${offers}">
+    <article class="offer-card" th:each="offer : ${offers.items}">
       <div class="offer-photo"><img th:src="${offer.imageUrl != null ? offer.imageUrl : '/assets/s0-img.png'}" th:alt="${offer.title}"><span class="discount" th:text="'−' + ${offer.discount()} + '%'"></span><span class="stock" th:classappend="${offer.remaining == 1 ? 'urgent' : ''}" th:text="'● Осталось ' + ${offer.remaining}"></span></div>
-      <div class="offer-body"><small class="place-name" th:text="${offer.place}"></small><h3 th:text="${offer.title}"></h3><p class="pickup"><img src="/assets/s0-imgContainer10.svg" alt=""><span th:text="${offer.pickupDate == today ? 'Сегодня ' + offer.start + '–' + offer.end : #temporals.format(offer.pickupDate, 'dd.MM') + ' ' + offer.start + '–' + offer.end}"></span></p>
-        <div class="offer-bottom"><div><strong th:text="${offer.price} + ' сом'"></strong><del th:text="${offer.original} + ' сом'"></del></div><a class="primary" th:href="@{/offers/{id}(id=${offer.id})}">Подробнее <span>↗</span></a></div>
+      <div class="offer-body"><small class="place-name"><span class="cat-label"><span th:replace="~{fragments :: categoryIcon(${offer.categoryIcon})}"></span><span th:text="${offer.categoryName}"></span></span> · <span th:text="${offer.place}"></span></small><h3 th:text="${offer.title}"></h3><p class="pickup"><img src="/assets/s0-imgContainer10.svg" alt=""><span th:text="${offer.pickupDate == today ? 'Сегодня ' + offer.start + '–' + offer.end : #temporals.format(offer.pickupDate, 'dd.MM') + ' ' + offer.start + '–' + offer.end}"></span></p>
+        <div class="offer-bottom"><div><strong th:text="${@money.of(offer.price)}"></strong><del th:text="${@money.of(offer.original)}"></del></div><a class="primary" th:href="@{/offers/{id}(id=${offer.id})}">Подробнее <span>↗</span></a></div>
       </div>
     </article>
   </div>
-  <section class="empty panel" th:if="${#lists.isEmpty(offers)}"><img src="/assets/s0-imgContainer25.svg" alt=""><h2 th:text="${q != '' or type != '' or min != null or max != null or until != null ? 'Наборы не найдены' : 'Новые наборы скоро появятся'}"></h2><p>Попробуйте изменить фильтры или загляните позже.</p><a class="secondary" href="/">Сбросить фильтры</a></section>
-  <section class="rules" id="rules"><h2>Удобно вам. Полезно городу.</h2><div class="rules-grid"><div><b>01</b><h3>Выберите набор</h3><p>Состав, цена и время самовывоза известны заранее.</p></div><div><b>02</b><h3>Оплатите за 3 минуты</h3><p>Порция закрепляется за вами на время оплаты.</p></div><div><b>03</b><h3>Заберите по коду</h3><p>Отмена с возвратом — до начала выдачи. За неполученный заказ деньги автоматически не возвращаются.</p></div></div></section>
+  <nav th:replace="~{fragments :: pager(${offers})}"></nav>
+  <section class="empty panel" th:if="${offers.isEmpty()}"><img src="/assets/s0-imgContainer25.svg" alt=""><h2 th:text="${filtered ? 'Наборы не найдены' : 'Новые наборы скоро появятся'}"></h2><p>Попробуйте изменить фильтры или загляните позже.</p><a class="secondary" href="/#catalog">Сбросить фильтры</a></section>
+
+  <section class="rules" id="how"><h2>Удобно вам. Полезно городу.</h2><div class="rules-grid"><div><b>01</b><h3>Выберите набор</h3><p>Состав, цена и время самовывоза известны заранее.</p></div><div><b>02</b><h3>Оплатите за 3 минуты</h3><p>Порция закрепляется за вами на время оплаты.</p></div><div><b>03</b><h3>Заберите по коду</h3><p>Покажите 6-значный код или QR-код сотруднику заведения в окно выдачи.</p></div></div></section>
+
+  <section class="partners" id="partners" th:if="${partners != null}">
+    <div class="partners-list" th:unless="${#lists.isEmpty(partners)}">
+      <h2>С нами уже работают</h2>
+      <ul><li th:each="p : ${partners}"><span class="avatar small" th:text="${#strings.substring(p.name, 0, 1)}"></span><div><b th:text="${p.name}"></b><small th:text="${(p.type != null ? p.type + ' · ' : '') + p.address}"></small></div></li></ul>
+    </div>
+    <div class="partner-cta">
+      <span class="badge green">Для заведений</span>
+      <h2>Продавайте остатки, а не выбрасывайте</h2>
+      <p>Разместите набор за пару минут: состав, фото и цена. Покупатели оплачивают заранее, вы выдаёте заказ по коду. Статистика и отчёты в Excel — в кабинете заведения.</p>
+      <a class="primary" href="/register">Подключить заведение <span>↗</span></a>
+    </div>
+  </section>
+
+  <section class="faq" id="rules">
+    <h2>Вопросы и ответы</h2>
+    <details id="faq"><summary>Что входит в набор?</summary><p>Состав набора, аллергены и фото заведение указывает заранее — вы видите их до оплаты.</p></details>
+    <details><summary>Как забрать заказ?</summary><p>Приходите в заведение в окно выдачи и покажите 6-значный код или QR-код со страницы заказа или из письма.</p></details>
+    <details><summary>Можно ли отменить заказ?</summary><p>Да, до начала выдачи — деньги вернутся автоматически. Если заведение отменит набор, деньги тоже вернутся.</p></details>
+    <details><summary>Что если я не успею прийти?</summary><p>Заказ, не полученный до конца окна выдачи, считается неявкой: еда остаётся в заведении, деньги автоматически не возвращаются.</p></details>
+    <details><summary>Как оплатить?</summary><p>Онлайн картой Visa или Mastercard. После оплаты порция закреплена за вами, а код приходит на почту.</p></details>
+  </section>
 </main>
 <footer th:replace="~{fragments :: footer}"></footer><nav th:replace="~{fragments :: mobile}"></nav><div th:replace="~{fragments :: toast}"></div>
+<script type="module" th:src="@{/js/home.js}"></script>
 </body></html>

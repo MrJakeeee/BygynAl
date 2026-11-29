@@ -27,18 +27,46 @@
 </header>
 <footer class="site-footer" th:fragment="footer">
   <div><a class="brand" href="/">Bugun<span>AL</span></a><small>Кыргызстан, Бишкек<br>Меньше отходов. Больше хорошего.</small></div>
-  <nav aria-label="Информация"><a href="/#rules">Правила самовывоза</a><a href="/login">Для заведений</a></nav>
+  <nav aria-label="Информация"><a href="/#rules">Правила самовывоза</a><a href="/#faq">Вопросы и ответы</a><a href="/#partners">Для заведений</a></nav>
 </footer>
 <div th:fragment="toast" id="toast" role="status" hidden></div>
 <dialog th:fragment="actionDialog" id="action-dialog"><button class="dialog-close" data-close-dialog aria-label="Закрыть">×</button><h2></h2><p data-text></p><form id="action-form"><div data-fields></div><div class="form-error" role="alert" hidden></div><div class="form-actions"><button class="primary" type="submit">Подтвердить</button><button class="secondary" type="button" data-close-dialog>Отмена</button></div></form></dialog>
 <span th:fragment="orderStatus(status)" class="order-status" th:classappend="${status.color}" th:text="${status.title}"></span>
 <span th:fragment="refundStatus(refund)" class="refund-status" th:if="${refund.name() != 'NONE'}" th:classappend="${refund.name() == 'REFUNDED' ? 'green' : (refund.name() == 'FAILED' ? 'red' : 'yellow')}" th:text="'Возврат: ' + ${refund.title}"></span>
+<nav class="pager" th:fragment="pager(page)" th:if="${page.total > 0}" aria-label="Страницы списка">
+  <span class="pager-info" th:text="'Показано ' + ${page.from()} + '–' + ${page.to()} + ' из ' + ${page.total}"></span>
+  <div class="pager-links" th:if="${page.totalPages() > 1}">
+    <a th:if="${page.hasPrevious()}" th:href="${pageBase + 'page=' + (page.page - 1) + (pageAnchor ?: '')}" rel="prev" aria-label="Предыдущая страница">‹</a>
+    <span th:unless="${page.hasPrevious()}" class="disabled" aria-hidden="true">‹</span>
+    <th:block th:each="n : ${page.numbers()}">
+      <span th:if="${n == 0}" class="gap" aria-hidden="true">…</span>
+      <a th:if="${n != 0 and n != page.page}" th:href="${pageBase + 'page=' + n + (pageAnchor ?: '')}" th:text="${n}" th:attr="aria-label='Страница ' + ${n}"></a>
+      <span th:if="${n == page.page}" class="current" aria-current="page" th:text="${n}"></span>
+    </th:block>
+    <a th:if="${page.hasNext()}" th:href="${pageBase + 'page=' + (page.page + 1) + (pageAnchor ?: '')}" rel="next" aria-label="Следующая страница">›</a>
+    <span th:unless="${page.hasNext()}" class="disabled" aria-hidden="true">›</span>
+  </div>
+</nav>
+<figure class="day-chart" th:fragment="dayChart(days, caption)" th:with="step=${#lists.size(days) > 14 ? 5 : 1}">
+  <figcaption th:text="${caption}"></figcaption>
+  <div class="bars" role="img" th:attr="aria-label=${caption}">
+    <div class="bar" th:each="d : ${days}" th:title="${#temporals.format(d.day, 'dd.MM') + ': ' + d.portions + ' порц., ' + @money.of(d.revenue)}"><span th:if="${d.portions > 0 and #lists.size(days) <= 14}" th:text="${d.portions}"></span><i th:style="'height:' + ${d.height} + '%'"></i></div>
+  </div>
+  <div class="axis"><span th:each="d, st : ${days}" th:text="${st.index % step == 0 ? #temporals.format(d.day, 'dd.MM') : ''}"></span></div>
+</figure>
+<span th:fragment="categoryIcon(icon)" class="cat-icon" aria-hidden="true" th:style="'--icon:url(/assets/categories/' + ${icon} + '.svg)'"></span>
+<nav class="breadcrumbs" th:fragment="crumbs(items, current)" aria-label="Навигационная цепочка">
+  <a href="/">Главная</a>
+  <th:block th:each="item : ${items}"><span aria-hidden="true">›</span><a th:href="${item[0]}" th:text="${item[1]}"></a></th:block>
+  <span aria-hidden="true">›</span><b aria-current="page" th:text="${current}"></b>
+</nav>
 <aside class="admin-sidebar" th:fragment="adminSidebar">
   <a class="brand" href="/admin">Bugun<span>AL</span></a><span class="admin-region">BISHKEK</span>
   <nav aria-label="Администрирование">
     <a th:classappend="${adminSection == 'users'} ? 'selected'" href="/admin">▦ <span>Пользователи</span></a>
     <a th:classappend="${adminSection == 'establishments'} ? 'selected'" href="/admin/establishments">▤ <span>Заведения</span></a>
     <a th:classappend="${adminSection == 'offers'} ? 'selected'" href="/admin/offers">◧ <span>Предложения</span></a>
+    <a th:classappend="${adminSection == 'categories'} ? 'selected'" href="/admin/categories">◎ <span>Категории</span></a>
     <a th:classappend="${adminSection == 'payments'} ? 'selected'" href="/admin/payments">₸ <span>Платежи и возвраты</span></a>
     <a th:classappend="${adminSection == 'stats'} ? 'selected'" href="/admin/stats">▥ <span>Статистика</span></a>
     <a th:classappend="${adminSection == 'audit'} ? 'selected'" href="/admin/audit">☰ <span>Журнал действий</span></a>

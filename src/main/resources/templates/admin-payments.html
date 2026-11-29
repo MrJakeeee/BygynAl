@@ -5,7 +5,9 @@
 <aside th:replace="~{fragments :: adminSidebar}"></aside>
 <div class="admin-main"><header th:replace="~{fragments :: adminTop}"></header>
 <main class="admin-content">
-  <div class="page-heading admin-title"><div><span class="badge">ПЛАТЕЖИ</span><h1>Платежи и возвраты</h1><p>Оплаты и возвраты из учебной платёжной службы. Ручной возврат — по ошибке автоматического возврата<br>или по обращению покупателя после неявки.</p></div></div>
+  <div class="breadcrumbs"><a href="/admin">Управление</a><span>›</span><b>Платежи и возвраты</b></div>
+  <div class="page-heading admin-title"><div><span class="badge">ПЛАТЕЖИ</span><h1>Платежи и возвраты</h1><p>Оплаты и возвраты из учебной платёжной службы. Ручной возврат — по ошибке автоматического возврата<br>или по обращению покупателя после неявки.</p></div>
+    <a class="secondary" th:href="@{/admin/reports/payments.xlsx(from=${from},to=${to})}">Реестр платежей (.xlsx)</a></div>
   <section class="panel" th:unless="${#lists.isEmpty(attention)}"><div class="panel-heading"><div><h2>Требуют внимания</h2><p>Ошибки возврата и заказы, время получения которых истекло</p></div></div>
     <div class="table-scroll"><table class="orders-table"><thead><tr><th>Заказ</th><th>Заведение</th><th>Сумма</th><th>Статус</th><th>Действия</th></tr></thead><tbody>
       <tr th:each="o : ${attention}">
@@ -27,7 +29,7 @@
   <section class="panel table-panel"><div class="table-scroll"><table class="orders-table">
     <thead><tr><th>Дата</th><th>Вид</th><th>Заказ</th><th>Заведение</th><th>Сумма</th><th>Статус</th><th>Комментарий</th></tr></thead>
     <tbody>
-      <tr th:each="p : ${payments}">
+      <tr th:each="p : ${payments.items}">
         <td th:text="${#temporals.format(p.created_at, 'dd.MM.yyyy HH:mm')}"></td>
         <td th:text="${p.kind == 'PAYMENT' ? 'Оплата' : 'Возврат'}"></td>
         <td><b th:text="'№' + ${p.order_number}"></b><br><small th:text="${p.buyer}"></small></td>
@@ -36,8 +38,8 @@
         <td><span class="badge" th:classappend="${p.status == 'SUCCEEDED' ? 'green' : (p.status == 'FAILED' ? 'red' : '')}" th:text="${p.status == 'SUCCEEDED' ? 'Успешно' : (p.status == 'FAILED' ? 'Ошибка' : 'Ожидает')}"></span></td>
         <td><small th:text="${p.reason ?: ''}"></small><small th:if="${p.error != null}" th:text="${p.reason != null ? ' · ' : ''} + ${p.error}"></small></td>
       </tr>
-      <tr th:if="${#lists.isEmpty(payments)}"><td colspan="7" class="empty"><h3>За период платежей нет</h3></td></tr>
-    </tbody></table></div></section>
+      <tr th:if="${payments.isEmpty()}"><td colspan="7" class="empty"><h3>За период платежей нет</h3></td></tr>
+    </tbody></table></div><nav th:replace="~{fragments :: pager(${payments})}"></nav></section>
 </main><footer th:replace="~{fragments :: footer}"></footer></div>
 <div th:replace="~{fragments :: toast}"></div>
 <dialog th:replace="~{fragments :: actionDialog}"></dialog>

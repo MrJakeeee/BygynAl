@@ -21,7 +21,7 @@
   <section class="panel table-panel"><div class="table-scroll"><table class="orders-table">
     <thead><tr><th>Заказ</th><th>Покупатель</th><th>Набор</th><th>Сумма</th><th>Статус</th><th>Время</th></tr></thead>
     <tbody>
-      <tr th:each="o : ${orders}">
+      <tr th:each="o : ${orders.items}">
         <td><b th:text="'№' + ${o.number}"></b></td>
         <td th:text="${o.buyerName}"></td>
         <td th:text="${o.title} + ' × ' + ${o.quantity}"></td>
@@ -31,7 +31,7 @@
             <small th:if="${o.status.name() == 'PAID'}" th:text="'Оплачен в ' + ${#temporals.format(o.paidLocal(), 'HH:mm')}"></small>
             <small th:if="${o.status.name() == 'CANCELLED'}" th:text="${o.cancelReason}"></small></td>
       </tr>
-      <tr th:if="${#lists.isEmpty(orders)}"><td colspan="6"><div class="empty"><h3>Заказов нет</h3><p>Здесь появятся оплаченные, выданные, отменённые и истёкшие заказы за выбранный день.</p></div></td></tr>
-    </tbody></table></div></section>
+      <tr th:if="${orders.isEmpty()}"><td colspan="6"><div class="empty"><h3>Заказов нет</h3><p>Здесь появятся оплаченные, выданные, отменённые и истёкшие заказы за выбранный день.</p></div></td></tr>
+    </tbody></table></div><nav th:replace="~{fragments :: pager(${orders})}"></nav></section>
 </main><footer th:replace="~{fragments :: footer}"></footer><nav th:replace="~{fragments :: mobile}"></nav><div th:replace="~{fragments :: toast}"></div>
 </body></html>

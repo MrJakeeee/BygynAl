@@ -5,17 +5,20 @@
 <aside th:replace="~{fragments :: adminSidebar}"></aside>
 <div class="admin-main"><header th:replace="~{fragments :: adminTop}"></header>
 <main class="admin-content">
+  <div class="breadcrumbs"><a href="/admin">Управление</a><span>›</span><b>Предложения</b></div>
   <div class="page-heading admin-title"><div><span class="badge">ПРЕДЛОЖЕНИЯ</span><h1>Все предложения</h1><p>Снятие останавливает продажи, оплаченные заказы остаются в силе.<br>Отмена предложения отменяет и оплаченные заказы с возвратом денег покупателям.</p></div></div>
   <form class="admin-filters panel" method="get" action="/admin/offers" data-autosubmit>
     <div class="search-box"><img src="/assets/s0-imgContainer5.svg" alt=""><input name="q" th:value="${q}" placeholder="Набор или заведение" aria-label="Поиск"></div>
     <select name="place" aria-label="Заведение"><option value="">Все заведения</option><option th:each="pl : ${places}" th:value="${pl.id}" th:text="${pl.name}" th:selected="${place == pl.id.toString()}"></option></select>
+    <select name="category" aria-label="Категория"><option value="">Все категории</option><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}" th:selected="${category == c.id.toString()}"></option></select>
     <select name="status" aria-label="Статус"><option value="">Все статусы</option><option value="ACTIVE" th:selected="${status == 'ACTIVE'}">Активно</option><option value="SOLD_OUT" th:selected="${status == 'SOLD_OUT'}">Распродано</option><option value="WITHDRAWN" th:selected="${status == 'WITHDRAWN'}">Снято</option><option value="FINISHED" th:selected="${status == 'FINISHED'}">Завершено</option></select>
     <button class="secondary" type="submit">Найти</button></form>
   <section class="panel table-panel"><div class="table-scroll"><table class="offers-table">
-    <thead><tr><th>Набор</th><th>Цена</th><th>Остаток</th><th>Выдача</th><th>Статус</th><th>Действия</th></tr></thead>
+    <thead><tr><th>Набор</th><th>Категория</th><th>Цена</th><th>Остаток</th><th>Выдача</th><th>Статус</th><th>Действия</th></tr></thead>
     <tbody>
-      <tr th:each="o : ${offers}" th:classappend="${o.status.name() == 'ACTIVE' or o.status.name() == 'SOLD_OUT'} ? '' : 'muted-row'">
+      <tr th:each="o : ${offers.items}" th:classappend="${o.status.name() == 'ACTIVE' or o.status.name() == 'SOLD_OUT'} ? '' : 'muted-row'">
         <td><h3 th:text="${o.title}"></h3><small th:text="${o.place}"></small><small th:if="${o.reason != null}" th:text="' · Причина снятия: ' + ${o.reason}"></small></td>
+        <td><span class="cat-label"><span th:replace="~{fragments :: categoryIcon(${o.categoryIcon})}"></span><span th:text="${o.category}"></span></span></td>
         <td th:text="${@money.of(o.price)}"></td>
         <td th:text="${o.remaining} + ' из ' + ${o.total}"></td>
         <td th:text="${#temporals.format(o.date, 'dd.MM')} + ', ' + ${#temporals.format(o.start, 'HH:mm')} + '–' + ${#temporals.format(o.end, 'HH:mm')}"></td>
@@ -25,8 +28,8 @@
           <button th:if="${o.paidOrders > 0}" class="text-button danger" th:attr="data-action='/admin/offers/' + ${o.id} + '/cancel',data-title='Отменить предложение и заказы?',data-text='Оплаченные заказы (' + ${o.paidOrders} + ') будут отменены, покупатели получат возврат денег и письмо.',data-reason='required',data-confirm='Отменить с возвратом'">Отменить заказы</button>
         </td>
       </tr>
-      <tr th:if="${#lists.isEmpty(offers)}"><td colspan="6" class="empty"><h3>Предложения не найдены</h3><a href="/admin/offers">Сбросить фильтры</a></td></tr>
-    </tbody></table></div></section>
+      <tr th:if="${offers.isEmpty()}"><td colspan="7" class="empty"><h3>Предложения не найдены</h3><a href="/admin/offers">Сбросить фильтры</a></td></tr>
+    </tbody></table></div><nav th:replace="~{fragments :: pager(${offers})}"></nav></section>
 </main><footer th:replace="~{fragments :: footer}"></footer></div>
 <div th:replace="~{fragments :: toast}"></div>
 <dialog th:replace="~{fragments :: actionDialog}"></dialog>
