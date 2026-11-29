@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Выдача заказа')}"></head>
+<body><header th:replace="~{fragments :: header}"></header>
+<main class="page seller-page issue-page">
+  <div class="breadcrumbs"><a href="/">Главная</a><span>›</span><a href="/seller">Кабинет заведения</a><span>›</span><b>Выдача заказа</b></div>
+  <div class="page-heading"><span class="badge green">Выдача</span><h1>Выдача заказа</h1><p>Введите 6-значный код покупателя или отсканируйте QR-код камерой телефона.</p></div>
+  <div class="issue-layout">
+    <section class="panel">
+      <form data-code-form autocomplete="off">
+        <label for="code">Код получения</label>
+        <input id="code" name="code" class="code-input" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" autofocus>
+        <div class="form-error" role="alert" hidden></div>
+        <div class="form-actions"><button class="primary" type="submit">Проверить код</button><button class="secondary" type="button" data-scan>Сканировать QR-код</button></div>
+      </form>
+      <div class="scanner" hidden><video playsinline muted></video><button class="secondary" type="button" data-scan-stop>Остановить камеру</button></div>
+      <p class="info" data-scan-unsupported hidden>Этот браузер не умеет распознавать QR-коды. Введите код вручную или откройте страницу в Chrome на Android.</p>
+      <small th:text="'После ' + ${maxFailures} + ' неверных кодов за 15 минут проверка блокируется на 15 минут.'"></small>
+    </section>
+    <section class="panel issue-card" hidden data-issue-card>
+      <span class="order-status blue">Оплачен</span>
+      <h2 data-field="title"></h2>
+      <dl>
+        <div><dt>Заказ</dt><dd data-field="number"></dd></div>
+        <div><dt>Покупатель</dt><dd data-field="buyer"></dd></div>
+        <div><dt>Порций</dt><dd data-field="quantity"></dd></div>
+        <div><dt>Окно выдачи</dt><dd data-field="window"></dd></div>
+      </dl>
+      <p class="notice">Дайте покупателю проверить набор до подтверждения выдачи.</p>
+      <p class="form-error" data-window-warning hidden>Выдача возможна только в окно выдачи.</p>
+      <div class="form-error" role="alert" hidden data-issue-error></div>
+      <div class="form-actions"><button class="primary" type="button" data-issue>Подтвердить выдачу</button><button class="secondary" type="button" data-issue-reset>Другой код</button></div>
+    </section>
+  </div>
+</main><footer th:replace="~{fragments :: footer}"></footer><nav th:replace="~{fragments :: mobile}"></nav><div th:replace="~{fragments :: toast}"></div>
+<dialog id="issue-dialog"><button class="dialog-close" data-close-dialog aria-label="Закрыть">×</button><h2>Подтвердить выдачу?</h2><p id="issue-description"></p><form id="issue-form"><div class="form-error" role="alert" hidden></div><div class="form-actions"><button class="primary" type="submit">Выдать</button><button class="secondary" type="button" data-close-dialog>Отмена</button></div></form></dialog>
+<script type="module" th:src="@{/js/issue.js}"></script>
+</body></html>

@@ -22,4 +22,7 @@ public class Requests {
     public record Seller(@NotBlank @Size(max=100) String name,@NotBlank @Email @Size(max=254) String email,
         @NotBlank @Pattern(regexp="\\+?[0-9 ()-]{7,25}") String phone,@NotNull UUID establishmentId) {}
     public record Block(boolean blocked) {}
+    /** Причина действия администратора (снятие предложения, возврат, блокировка заведения) — пишется в журнал. */
+    public record Reason(@NotBlank(message="Укажите причину") @Size(max=300,message="Причина — не длиннее 300 символов") String reason) {}
+    public record EstablishmentBlock(boolean blocked, @Size(max=300) String reason) {}
 }

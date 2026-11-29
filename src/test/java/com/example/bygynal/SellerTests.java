@@ -32,6 +32,7 @@ class SellerTests {
 
     @BeforeEach @AfterEach void clear() {
         // Порядок важен: сначала строки, которые ссылаются на другие таблицы.
+        jdbc.update("delete from code_attempts"); jdbc.update("delete from email_outbox"); jdbc.update("delete from payments"); jdbc.update("delete from orders");
         jdbc.update("delete from offer_photos"); jdbc.update("delete from offers");
         jdbc.update("update establishments set logo_id = null"); jdbc.update("delete from images");
         jdbc.update("delete from admin_audit"); challenges.deleteAll(); users.deleteAll(); jdbc.update("delete from establishments");
@@ -41,7 +42,8 @@ class SellerTests {
         var u = new UserAccount(); u.name = "Айбек"; u.email = email; u.phone = "+996700123456"; u.passwordHash = "x"; u.role = role;
         if (role.equals("SELLER")) {
             u.establishmentId = UUID.randomUUID();
-            jdbc.update("insert into establishments (id, name, address) values (?, ?, ?)", u.establishmentId, "Пекарня «Тандыр»", "ул. Киевская, 95");
+            // Окно выдачи предложения — часы работы заведения, поэтому без них предложение не разместить.
+            jdbc.update("insert into establishments (id, name, address, opening_hours) values (?, ?, ?, ?)", u.establishmentId, "Пекарня «Тандыр»", "ул. Киевская, 95", "08:00–22:00");
         }
         return users.saveAndFlush(u);
     }
@@ -65,7 +67,7 @@ class SellerTests {
         var m = new HashMap<String, String>();
         m.put("title", "Набор выпечки на вечер"); m.put("composition", "2 самсы, 3 булочки, 1 лепёшка");
         m.put("originalPrice", "500"); m.put("price", "250"); m.put("portions", "5");
-        m.put("pickupDate", TOMORROW); m.put("pickupStart", "19:00"); m.put("pickupEnd", "21:00");
+        m.put("pickupDate", TOMORROW);
         return m;
     }
 
@@ -84,12 +86,12 @@ class SellerTests {
     @Test void sellerSavesEstablishmentDetailsWithLogo() throws Exception {
         var seller = account("SELLER", "seller@gmail.com");
         Map<String, String> place = Map.of("name", "Пекарня «Тандыр»", "type", "Пекарня", "address", "ул. Киевская, 95",
-            "phone", "+996 555 34 88 12", "openingHours", "Ежедневно 08:00–22:00", "description", "Тандырная выпечка");
+            "phone", "+996 555 34 88 12", "openingHours", "08:00–22:00", "description", "Тандырная выпечка");
         mvc.perform(form("/api/seller/establishment", seller, place, png("logo")))
             .andExpect(status().isOk()).andExpect(jsonPath("$.message").value("Сведения сохранены"));
         var row = jdbc.queryForMap("select * from establishments where id = ?", seller.establishmentId);
         assertEquals("Пекарня", row.get("place_type"));
-        assertEquals("Ежедневно 08:00–22:00", row.get("opening_hours"));
+        assertEquals("08:00–22:00", row.get("opening_hours"));
         String logo = "/api/seller/images/" + row.get("logo_id");
         mvc.perform(get(logo).with(as(seller))).andExpect(status().isOk())
             .andExpect(content().contentType("image/png"));
@@ -97,7 +99,7 @@ class SellerTests {
         mvc.perform(get(logo).with(as(account("SELLER", "other@gmail.com")))).andExpect(status().isNotFound());
         mvc.perform(get(logo).with(as(account("USER", "user@gmail.com")))).andExpect(status().isForbidden());
         mvc.perform(get("/seller").with(as(seller))).andExpect(status().isOk())
-            .andExpect(content().string(containsString("Ежедневно 08:00–22:00")));
+            .andExpect(content().string(containsString("08:00–22:00")));
     }
 
     @Test void establishmentFormIsValidated() throws Exception {
@@ -153,9 +155,7 @@ class SellerTests {
         Map<String, Map<String, String>> forms = new LinkedHashMap<>();
         forms.put("Цена со скидкой должна быть ниже исходной цены", with(offer(), "price", "500"));
         forms.put("Количество порций — от 1 до 100", with(offer(), "portions", "0"));
-        forms.put("Окно выдачи — от 30 минут до 4 часов", with(offer(), "pickupEnd", "19:20"));
-        forms.put("Конец выдачи должен быть позже начала в тот же день", with(offer(), "pickupEnd", "18:00"));
-        forms.put("Начало выдачи — не раньше чем через 30 минут", with(offer(), "pickupDate", LocalDate.now(ZoneId.of("Asia/Bishkek")).minusDays(1).toString()));
+        forms.put("Выберите дату, когда заведение будет открыто ещё хотя бы 30 минут", with(offer(), "pickupDate", LocalDate.now(ZoneId.of("Asia/Bishkek")).minusDays(1).toString()));
         forms.put("Цена — не больше двух знаков после запятой", with(offer(), "price", "249.999"));
         for (var entry : forms.entrySet())
             mvc.perform(form("/api/seller/offers", seller, entry.getValue(), png("photos")))
@@ -181,8 +181,11 @@ class SellerTests {
         UUID id = createOffer(seller);
         jdbc.update("update offers set remaining = 3 where id = ?", id); // продано 2 порции
         mvc.perform(form("/api/seller/offers/" + id, seller, with(offer(), "price", "200"))).andExpect(status().isConflict())
-            .andExpect(jsonPath("$.message").value("После первой продажи нельзя менять цену и время выдачи"));
-        mvc.perform(form("/api/seller/offers/" + id, seller, with(offer(), "pickupEnd", "20:30"))).andExpect(status().isConflict());
+            .andExpect(jsonPath("$.message").value("После первой продажи нельзя менять цену и дату выдачи"));
+        String later = LocalDate.now(ZoneId.of("Asia/Bishkek")).plusDays(2).toString();
+        mvc.perform(form("/api/seller/offers/" + id, seller, with(offer(), "pickupDate", later))).andExpect(status().isConflict());
+        // Изменённые часы работы не меняют окно выдачи уже проданных заказов.
+        jdbc.update("update establishments set opening_hours = '10:00–12:00' where id = ?", seller.establishmentId);
         mvc.perform(form("/api/seller/offers/" + id, seller, with(offer(), "portions", "1"))).andExpect(status().isConflict())
             .andExpect(jsonPath("$.message").value("Нельзя сделать порций меньше, чем уже продано: 2"));
         var changed = with(with(offer(), "portions", "8"), "composition", "2 самсы, 4 булочки");
@@ -193,12 +196,13 @@ class SellerTests {
         assertEquals(8, row.get("total_portions"));
         assertEquals(6, row.get("remaining"));
         assertEquals("2 самсы, 4 булочки", row.get("composition"));
+        assertTrue(row.get("pickup_start").toString().startsWith("08:00"));
     }
 
     @Test void beforeFirstSaleEverythingCanChange() throws Exception {
         var seller = account("SELLER", "seller@gmail.com");
         UUID id = createOffer(seller);
-        var changed = with(with(with(offer(), "price", "199.50"), "pickupStart", "18:00"), "portions", "3");
+        var changed = with(with(offer(), "price", "199.50"), "portions", "3");
         mvc.perform(form("/api/seller/offers/" + id, seller, changed, png("photos"), png("photos"))).andExpect(status().isOk());
         var row = jdbc.queryForMap("select * from offers where id = ?", id);
         assertEquals(0, new java.math.BigDecimal("199.50").compareTo((java.math.BigDecimal) row.get("price")));

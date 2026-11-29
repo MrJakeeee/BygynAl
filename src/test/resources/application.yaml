@@ -15,3 +15,8 @@ app:
   bootstrap-email: ""
   bootstrap-password: ""
   resend-seconds: 0
+  payment:
+    secret: test-payment-secret-0123456789
+  # В тестах задания планировщика вызываются напрямую.
+  scheduler:
+    enabled: false

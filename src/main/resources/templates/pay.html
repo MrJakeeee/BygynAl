@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Оплата картой — Учебная платёжная служба</title>
+  <link rel="stylesheet" th:href="@{/css/site.css}">
+</head>
+<!-- Страница внешней платёжной службы: оформлена отдельно от сайта BugunAL, данные карты вводятся только здесь. -->
+<body class="pay-body">
+<main class="pay-page">
+  <div class="pay-brand"><b>EduPay</b><span>Учебная платёжная служба</span></div>
+  <section class="pay-card" th:if="${pay.status() != 'SUCCEEDED'}">
+    <p class="pay-merchant">Магазин: <b>BugunAL</b></p>
+    <p class="pay-amount" th:text="${@money.of(pay.amount())}"></p>
+    <form method="post" th:action="@{/pay/{id}(id=${pay.id()})}" autocomplete="off">
+      <label for="card">Номер карты Visa или Mastercard</label>
+      <input id="card" name="card" inputmode="numeric" required maxlength="23" placeholder="4111 1111 1111 1111" autocomplete="cc-number">
+      <div class="pay-row">
+        <div><label for="expiry">Срок действия</label><input id="expiry" name="expiry" required maxlength="5" placeholder="ММ/ГГ" autocomplete="cc-exp"></div>
+        <div><label for="cvc">CVC</label><input id="cvc" name="cvc" required maxlength="3" inputmode="numeric" placeholder="123" autocomplete="cc-csc"></div>
+      </div>
+      <div class="form-error" role="alert" th:if="${error != null}" th:text="${error}"></div>
+      <button class="pay-button" type="submit" th:text="'Оплатить ' + ${@money.of(pay.amount())}"></button>
+    </form>
+    <details class="pay-test-cards"><summary>Тестовые карты</summary>
+      <p>4111 1111 1111 1111 или 5555 5555 5555 4444 — оплата проходит.</p>
+      <p>4000 0000 0000 0002 — банк отклоняет оплату.</p>
+      <p>4000 0000 0000 0119 — оплата проходит, а возврат на карту — нет.</p>
+      <p>Срок — любой будущий, CVC — любые 3 цифры.</p>
+    </details>
+  </section>
+  <section class="pay-card" th:if="${pay.status() == 'SUCCEEDED'}">
+    <h1>Платёж уже проведён</h1>
+    <a class="pay-button" th:href="@{/orders/{id}(id=${pay.orderId()})}">Вернуться в магазин</a>
+  </section>
+  <p class="pay-note">Соединение защищено. Магазин не получает и не хранит данные вашей карты.</p>
+</main>
+</body></html>

@@ -21,8 +21,13 @@ public class SecurityConfig {
     @Bean SecurityContextRepository contextRepository() { return new HttpSessionSecurityContextRepository(); }
     @Bean SecurityFilterChain security(HttpSecurity http,Users users,SecurityContextRepository repo) throws Exception {
         return http.cors(c->{}).securityContext(c->c.securityContextRepository(repo))
+            // Подтверждения платёжной службы приходят не из браузера: CSRF к ним не применяется, их защищает подпись (ТЗ 5.3.3).
+            .csrf(c->c.ignoringRequestMatchers("/api/payments/callback"))
             .authorizeHttpRequests(a->a
                 .requestMatchers("/", "/catalog", "/catalog/**", "/offers/**", "/login", "/register", "/forgot", "/assets/**", "/css/**", "/js/**", "/api/auth/**", "/api/catalog", "/api/catalog/**", "/error").permitAll()
+                // Страница оплаты учебной платёжной службы и приём её подтверждений.
+                .requestMatchers("/pay/**", "/api/payments/callback").permitAll()
+                .requestMatchers("/orders", "/orders/**", "/api/orders", "/api/orders/**").hasRole("USER")
                 .requestMatchers("/admin", "/admin/**").hasRole("ADMIN")
                 .requestMatchers("/seller", "/seller/**").hasRole("SELLER")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

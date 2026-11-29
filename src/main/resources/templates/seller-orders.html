@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Заказы заведения')}"></head>
+<body><header th:replace="~{fragments :: header}"></header>
+<main class="page seller-page">
+  <div class="breadcrumbs"><a href="/">Главная</a><span>›</span><a href="/seller">Кабинет заведения</a><span>›</span><b>Заказы</b></div>
+  <div class="page-heading"><span class="badge green">Кабинет заведения</span><h1>Заказы заведения</h1>
+    <p th:text="'День выдачи: ' + ${#temporals.format(day, 'dd.MM.yyyy')} + '. Из данных покупателя показывается только имя.'"></p></div>
+  <form class="admin-filters panel" method="get" action="/seller/orders">
+    <label>День выдачи <input type="date" name="day" th:value="${day}"></label>
+    <select name="status" aria-label="Статус">
+      <option value="">Все статусы</option>
+      <option value="PAID" th:selected="${status == 'PAID'}">Оплачены</option>
+      <option value="ISSUED" th:selected="${status == 'ISSUED'}">Выданы</option>
+      <option value="CANCELLED" th:selected="${status == 'CANCELLED'}">Отменены</option>
+      <option value="EXPIRED" th:selected="${status == 'EXPIRED'}">Истекли</option>
+    </select>
+    <button class="secondary" type="submit">Показать</button>
+    <a class="primary" href="/seller/issue">Выдать заказ</a>
+  </form>
+  <section class="panel table-panel"><div class="table-scroll"><table class="orders-table">
+    <thead><tr><th>Заказ</th><th>Покупатель</th><th>Набор</th><th>Сумма</th><th>Статус</th><th>Время</th></tr></thead>
+    <tbody>
+      <tr th:each="o : ${orders}">
+        <td><b th:text="'№' + ${o.number}"></b></td>
+        <td th:text="${o.buyerName}"></td>
+        <td th:text="${o.title} + ' × ' + ${o.quantity}"></td>
+        <td th:text="${@money.of(o.amount)}"></td>
+        <td><span th:replace="~{fragments :: orderStatus(${o.status})}"></span></td>
+        <td><small th:if="${o.issuedAt != null}" th:text="'Выдан в ' + ${#temporals.format(o.issuedLocal(), 'HH:mm')}"></small>
+            <small th:if="${o.status.name() == 'PAID'}" th:text="'Оплачен в ' + ${#temporals.format(o.paidLocal(), 'HH:mm')}"></small>
+            <small th:if="${o.status.name() == 'CANCELLED'}" th:text="${o.cancelReason}"></small></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(orders)}"><td colspan="6"><div class="empty"><h3>Заказов нет</h3><p>Здесь появятся оплаченные, выданные, отменённые и истёкшие заказы за выбранный день.</p></div></td></tr>
+    </tbody></table></div></section>
+</main><footer th:replace="~{fragments :: footer}"></footer><nav th:replace="~{fragments :: mobile}"></nav><div th:replace="~{fragments :: toast}"></div>
+</body></html>

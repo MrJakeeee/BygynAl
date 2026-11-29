@@ -29,6 +29,8 @@ class AuthenticationTests {
     String code;
     final String email="buyer@gmail.com", password="Password123";
     @BeforeEach void setup() {
+        jdbc.update("delete from code_attempts"); jdbc.update("delete from email_outbox"); jdbc.update("delete from payments"); jdbc.update("delete from orders");
+        jdbc.update("delete from offer_photos"); jdbc.update("delete from offers");
         jdbc.update("delete from admin_audit"); challenges.deleteAll(); users.deleteAll(); jdbc.update("delete from establishments");
         reset(mail);
         doAnswer(inv->{String text=((SimpleMailMessage)inv.getArgument(0)).getText();var m=Pattern.compile("Ваш код: ([0-9]{6})").matcher(text);if(m.find())code=m.group(1);return null;}).when(mail).send(any(SimpleMailMessage.class));
@@ -114,10 +116,11 @@ class AuthenticationTests {
         postJson("/auth/register",Map.of("name","Айжан","email",email,"phone","+996700123456","password",password),null).andExpect(status().isServiceUnavailable());
         assertEquals(0,users.count());assertEquals(0,challenges.count());
     }
-    @Test void gmailAndPasswordValidation() throws Exception {
-        postJson("/auth/register",Map.of("name","Айжан","email","x@example.com","phone","+996700123456","password",password),null).andExpect(status().isBadRequest());
+    @Test void emailAndPasswordValidation() throws Exception {
+        postJson("/auth/register",Map.of("name","Айжан","email","x..y@example","phone","+996700123456","password",password),null).andExpect(status().isBadRequest());
         postJson("/auth/register",Map.of("name","Айжан","email",email,"phone","+996700123456","password","12345678"),null).andExpect(status().isBadRequest());
         assertEquals("firstlast@gmail.com",AuthService.email("First.Last@gmail.com"));
+        assertEquals("info@cafe.kg",AuthService.email(" Info@Cafe.KG "));
     }
     @Test void adminCreatesSellerWithEstablishmentAndMustChangePassword() throws Exception {
         var admin=seed("ADMIN");var session=login();

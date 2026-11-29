@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Мои заказы')}"></head>
+<body><header th:replace="~{fragments :: header}"></header>
+<main class="page orders-page">
+  <div class="breadcrumbs"><a href="/">Главная</a><span>›</span><b>Мои заказы</b></div>
+  <div class="page-heading"><span class="badge green">Покупатель</span><h1>Мои заказы</h1><p>Активные заказы — вверху списка. Код получения — на странице оплаченного заказа и в письме.</p></div>
+  <section class="panel table-panel" th:unless="${#lists.isEmpty(orders)}"><div class="table-scroll"><table class="orders-table">
+    <thead><tr><th>Заказ</th><th>Заведение</th><th>Выдача</th><th>Сумма</th><th>Статус</th></tr></thead>
+    <tbody>
+      <tr th:each="o : ${orders}" th:classappend="${o.status.active()} ? 'active-row' : ''">
+        <td><a class="order-link" th:href="@{/orders/{id}(id=${o.id})}"><b th:text="'№' + ${o.number}"></b><span th:text="${o.title} + ' × ' + ${o.quantity}"></span></a><small th:text="${#temporals.format(o.createdLocal(), 'dd.MM.yyyy HH:mm')}"></small></td>
+        <td th:text="${o.placeName}"></td>
+        <td th:text="${#temporals.format(o.pickupDate, 'dd.MM')} + ', ' + ${#temporals.format(o.pickupStart, 'HH:mm')} + '–' + ${#temporals.format(o.pickupEnd, 'HH:mm')}"></td>
+        <td th:text="${@money.of(o.amount)}"></td>
+        <td><span th:replace="~{fragments :: orderStatus(${o.status})}"></span><br><span th:replace="~{fragments :: refundStatus(${o.refund})}"></span></td>
+      </tr>
+    </tbody></table></div></section>
+  <section class="panel empty" th:if="${#lists.isEmpty(orders)}"><img src="/assets/s0-imgContainer25.svg" alt=""><h2>Заказов пока нет</h2><p>Выберите набор в каталоге — порции закрепятся за вами на 3 минуты для оплаты.</p><a class="primary" href="/">Перейти в каталог</a></section>
+</main><footer th:replace="~{fragments :: footer}"></footer><nav th:replace="~{fragments :: mobile}"></nav><div th:replace="~{fragments :: toast}"></div>
+</body></html>
