@@ -93,12 +93,16 @@ class AuthenticationTests {
         postJson("/auth/login/verify",Map.of("challengeId",id,"code",code),null).andExpect(status().isBadRequest());
     }
     @Test void rolesCsrfBlockingAndForcedPasswordChange() throws Exception {
-        var u=seed("USER");var session=login();
+        var u=seed("USER");var session=login();var pageSession=login();
         mvc.perform(get("/api/admin/users").session(session)).andExpect(status().isForbidden());
+        // Страницы при нехватке прав отдают страницу ошибки, а не JSON.
+        mvc.perform(get("/admin").session(session)).andExpect(status().isForbidden()).andExpect(content().string(""));
         mvc.perform(get("/api/seller/access").session(session)).andExpect(status().isForbidden());
         mvc.perform(post("/api/profile/password").session(session).contentType("application/json").content("{}" )).andExpect(status().isForbidden());
         u.blocked=true;u.sessionVersion++;users.saveAndFlush(u);
         mvc.perform(get("/api/profile").session(session)).andExpect(status().isUnauthorized());
+        // Завершённая сессия на странице — переход ко входу, а не JSON.
+        mvc.perform(get("/profile").session(pageSession)).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
         u.blocked=false;u.role="ADMIN";u.mustChangePassword=true;users.saveAndFlush(u);session=login();
         mvc.perform(get("/api/admin/users").session(session)).andExpect(status().isForbidden());
         postJson("/profile/password",Map.of("currentPassword",password,"password","NewPassword123"),session).andExpect(status().isOk());

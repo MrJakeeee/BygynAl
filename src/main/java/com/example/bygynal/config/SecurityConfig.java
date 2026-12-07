@@ -36,8 +36,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/seller/**").hasRole("SELLER")
                 .requestMatchers("/api/buyer/**").hasRole("USER")
                 .anyRequest().authenticated())
-            .exceptionHandling(e->e.authenticationEntryPoint((req,res,ex)->{if(req.getRequestURI().startsWith("/api/")) json(res,401,"Войдите в систему"); else res.sendRedirect("/login");})
-                .accessDeniedHandler((req,res,ex)->json(res,403,"Недостаточно прав или неверный CSRF-токен")))
+            // API отвечает JSON, страницы — переходом на вход или страницей ошибки (templates/error.html).
+            .exceptionHandling(e->e.authenticationEntryPoint((req,res,ex)->{if(api(req)) json(res,401,"Войдите в систему"); else res.sendRedirect("/login");})
+                .accessDeniedHandler((req,res,ex)->{if(api(req)) json(res,403,"Недостаточно прав или неверный CSRF-токен"); else res.sendError(403);}))
             .logout(l->l.logoutUrl("/api/logout").logoutSuccessHandler((req,res,a)->res.setStatus(204)).deleteCookies("JSESSIONID"))
             .addFilterAfter(new OncePerRequestFilter() {
                 @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain) throws ServletException,IOException {
@@ -46,7 +47,9 @@ public class SecurityConfig {
                         var u=users.findById(p.id()).orElse(null);
                         if(u==null||u.blocked||u.sessionVersion!=p.version()) {
                             if(req.getSession(false)!=null) req.getSession(false).invalidate();
-                            SecurityContextHolder.clearContext(); json(res,401,"Сессия завершена. Войдите заново"); return;
+                            SecurityContextHolder.clearContext();
+                            if(api(req)) json(res,401,"Сессия завершена. Войдите заново"); else res.sendRedirect("/login");
+                            return;
                         }
                         String path=req.getRequestURI();
                         if(u.mustChangePassword && !Set.of("/profile","/api/profile","/api/profile/password","/api/auth/csrf","/api/catalog","/api/catalog/types","/api/logout").contains(path) && !path.startsWith("/api/catalog/") && !path.startsWith("/css/") && !path.startsWith("/js/") && !path.startsWith("/assets/")) {
@@ -58,6 +61,7 @@ public class SecurityConfig {
                 }
             },SecurityContextHolderFilter.class).build();
     }
+    static boolean api(HttpServletRequest req) { return req.getRequestURI().startsWith("/api/"); }
     static void json(HttpServletResponse res,int status,String message) throws IOException {
         res.setStatus(status); res.setContentType("application/json;charset=UTF-8"); res.getWriter().write("{\"message\":\""+message+"\"}");
     }

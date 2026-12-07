@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${status == 403 ? 'Нет доступа' : (status == 404 ? 'Страница не найдена' : 'Ошибка')})}"></head>
+<body><header th:replace="~{fragments :: header}"></header>
+<main class="page">
+  <section class="panel empty">
+    <span class="badge red" th:text="'Ошибка ' + ${status}">Ошибка</span>
+    <th:block th:switch="${status}">
+      <th:block th:case="403">
+        <h2>Нет доступа к этой странице</h2>
+        <p>Раздел доступен другой роли. Если страница нужна вам по работе, обратитесь к администратору.</p>
+      </th:block>
+      <th:block th:case="404">
+        <h2>Страница не найдена</h2>
+        <p>Возможно, ссылка устарела или набор уже снят с продажи.</p>
+      </th:block>
+      <th:block th:case="400">
+        <h2>Неверный запрос</h2>
+        <p>Проверьте адрес и параметры фильтров и попробуйте ещё раз.</p>
+      </th:block>
+      <th:block th:case="*">
+        <h2>Что-то пошло не так</h2>
+        <p>Мы уже записали ошибку. Обновите страницу через минуту.</p>
+      </th:block>
+    </th:block>
+    <div class="form-actions" style="justify-content:center">
+      <a class="primary" href="/">Перейти в каталог</a>
+      <a class="secondary" th:href="${account == null ? '/login' : '/profile'}" th:text="${account == null ? 'Войти' : 'Мой профиль'}">Войти</a>
+    </div>
+  </section>
+</main><footer th:replace="~{fragments :: footer}"></footer><nav th:replace="~{fragments :: mobile}"></nav>
+</body></html>
