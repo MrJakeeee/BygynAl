@@ -9,6 +9,7 @@ import com.example.bygynal.common.ApiError;
 import com.example.bygynal.common.PageResult;
 import com.example.bygynal.establishment.Establishments;
 import com.example.bygynal.offer.Offers;
+import com.example.bygynal.order.OrderSettings;
 import com.example.bygynal.stats.Stats;
 
 import org.springframework.stereotype.Controller;
@@ -31,10 +32,11 @@ public class PageController {
     private final Stats stats;
     private final Categories categories;
     private final java.time.Clock clock;
+    private final OrderSettings orderSettings;
     public PageController(AuthService auth, JdbcTemplate jdbc, CatalogService catalog, Establishments establishments, Offers offers,
-                          Stats stats, java.time.Clock clock, Categories categories) {
+                          Stats stats, java.time.Clock clock, Categories categories, OrderSettings orderSettings) {
         this.auth=auth; this.jdbc=jdbc; this.catalog=catalog; this.establishments=establishments; this.offers=offers;
-        this.stats=stats; this.clock=clock; this.categories=categories;
+        this.stats=stats; this.clock=clock; this.categories=categories; this.orderSettings=orderSettings;
     }
     /** Наборов на одной странице каталога. */
     static final int CATALOG_PAGE = 12;
@@ -98,7 +100,8 @@ public class PageController {
         UUID placeId=placeId(authentication);
         model.addAttribute("place",placeId==null ? null : establishments.find(placeId).orElse(null));
         model.addAttribute("placeBlocked",placeId!=null && Boolean.TRUE.equals(jdbc.queryForObject("select blocked from establishments where id = ?",Boolean.class,placeId)));
-        model.addAttribute("offers",placeId==null ? new PageResult<Offers.View>(List.of(),1,10,0) : offers.pageForEstablishment(placeId,page,10));
+        PageResult<Offers.View> offerPage=placeId==null ? new PageResult<Offers.View>(List.of(),1,10,0) : offers.pageForEstablishment(placeId,page,10);
+        model.addAttribute("offers",offerPage);
         model.addAttribute("activeCount",placeId==null ? 0 : offers.activeCount(placeId));
         LocalDate today=LocalDate.now(clock);
         LocalDate from=switch(period) {case "week" -> today.minusDays(6); case "month" -> today.minusDays(29); default -> today;};
@@ -115,6 +118,12 @@ public class PageController {
         if(placeId!=null) jdbc.query("select o.offer_id, count(*) from orders o join offers f on f.id=o.offer_id where f.establishment_id=? and o.status='PAID' group by o.offer_id",
             rs -> {paid.put(rs.getObject(1,UUID.class),rs.getInt(2));}, placeId);
         model.addAttribute("paidOrders",paid);
+        // Сотрудник отменяет предложение с оплаченными заказами не позднее чем за час до начала выдачи (4.4.7); позже — только администратор.
+        LocalDateTime now=LocalDateTime.now(clock);
+        Set<UUID> cancellable=new HashSet<>();
+        for(var o : offerPage.items())
+            if(now.isBefore(LocalDateTime.of(o.pickupDate(),o.pickupStart()).minusMinutes(orderSettings.offerCancelMinutes))) cancellable.add(o.id());
+        model.addAttribute("cancellable",cancellable);
         return "seller";
     }
     @GetMapping("/seller/establishment") String establishment(Model model, Authentication authentication) {
@@ -143,7 +152,16 @@ public class PageController {
     @GetMapping("/seller/offers/new") String newOffer(Model model, Authentication authentication) {
         UUID id=placeId(authentication); model.addAttribute("offer",null);
         model.addAttribute("categories",categories.list(true));
-        model.addAttribute("place",id==null ? null : establishments.find(id).orElse(null)); return "seller-offer";
+        var place=id==null ? null : establishments.find(id).orElse(null);
+        model.addAttribute("place",place);
+        // По умолчанию — последние два часа работы: так обычно продают остатки дня.
+        String[] hours=splitOpeningHours(place==null ? null : place.openingHours());
+        if(!hours[0].isEmpty() && !hours[1].isEmpty()) {
+            LocalTime open=LocalTime.parse(hours[0]), close=LocalTime.parse(hours[1]);
+            LocalTime start=close.minusHours(2).isBefore(open) || close.minusHours(2).isAfter(close) ? open : close.minusHours(2);
+            model.addAttribute("defaultStart",start); model.addAttribute("defaultEnd",close);
+        }
+        return "seller-offer";
     }
     @GetMapping("/seller/offers/{id}") String editOffer(Model model, Authentication authentication, @PathVariable UUID id) {
         Offers.View offer;

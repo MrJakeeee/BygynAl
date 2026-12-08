@@ -43,6 +43,15 @@ class AuthenticationTests {
     String register() throws Exception {
         return body(postJson("/auth/register",Map.of("name","Айжан","email",email,"phone","+996700123456","password",password),null).andExpect(status().isOk())).get("challengeId").asText();
     }
+    @Test void onlyBuyersRegisterThemselves() throws Exception {
+        // Заведения и сотрудников создаёт администратор (ТЗ 3.2, 4.1.6).
+        postJson("/auth/register",Map.of("name","Фейковое кафе","email",email,"phone","+996700123456","password",password,"role","SELLER"),null)
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Учётные записи сотрудников заведений создаёт администратор"));
+        String id=register();
+        postJson("/auth/register/verify",Map.of("challengeId",id,"code",code),null).andExpect(status().isOk());
+        assertEquals("USER",users.findByEmail(email).orElseThrow().role);
+        assertEquals(0,jdbc.queryForObject("select count(*) from establishments",Integer.class));
+    }
     UserAccount seed(String role) {
         UserAccount u=new UserAccount();u.email=email;u.name="Айжан";u.phone="+996700123456";u.passwordHash=encoder.encode(password);u.role=role;
         if(role.equals("SELLER")){u.establishmentId=UUID.randomUUID();jdbc.update("insert into establishments (id, name, address) values (?, ?, ?)",u.establishmentId,"Кафе","Бишкек");}

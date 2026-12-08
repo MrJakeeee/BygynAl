@@ -78,29 +78,18 @@ public class AuthService {
     public Map<String,Object> register(Requests.Register r) {
         String email=email(r.email());
         if(users.findByEmail(email).isPresent()) throw new ApiError(409,"Этот e-mail уже зарегистрирован");
-        String role=r.role()==null||r.role().isBlank()?"USER":r.role();
-        if(!Set.of("USER","SELLER").contains(role)) throw new ApiError(400,"Выберите покупателя или продавца");
-        String establishmentName=null, establishmentAddress=null;
-        if("SELLER".equals(role)) {
-            if(r.establishmentName()==null||r.establishmentName().isBlank()||r.establishmentAddress()==null||r.establishmentAddress().isBlank())
-                throw new ApiError(400,"Укажите название и адрес заведения");
-            establishmentName=r.establishmentName().trim(); establishmentAddress=r.establishmentAddress().trim();
-        }
+        // Самостоятельно регистрируются только покупатели. Заведения и их сотрудников создаёт администратор (ТЗ 3.2, 4.1.6).
+        if(r.role()!=null && !r.role().isBlank() && !"USER".equals(r.role()))
+            throw new ApiError(400,"Учётные записи сотрудников заведений создаёт администратор");
         String hash=hashPassword(r.password());
         Challenge c=issue(email,"REGISTER",codeMinutes);
         c.name=r.name().trim(); c.phone=r.phone().trim(); c.passwordHash=hash;
-        c.registrationRole=role; c.establishmentName=establishmentName; c.establishmentAddress=establishmentAddress;
         return challengeResponse(c);
     }
     public void confirmRegistration(Requests.Verify r) {
         Challenge c=verify(r.challengeId(),r.code(),"REGISTER");
         if(users.findByEmail(c.email).isPresent()) throw new ApiError(409,"Этот e-mail уже зарегистрирован");
         UserAccount u=new UserAccount(); u.email=c.email; u.name=c.name; u.phone=c.phone; u.passwordHash=c.passwordHash;
-        if("SELLER".equals(c.registrationRole)) {
-            UUID establishmentId=UUID.randomUUID();
-            jdbc.update("insert into establishments (id,name,address) values (?,?,?)",establishmentId,c.establishmentName,c.establishmentAddress);
-            u.role="SELLER"; u.establishmentId=establishmentId;
-        }
         users.saveAndFlush(u);
     }
     void allowed(UserAccount u) {

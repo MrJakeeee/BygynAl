@@ -363,9 +363,15 @@ class OrderTests {
         mvc.perform(post("/api/seller/offers/" + tomorrowOffer + "/cancel").with(as(otherSeller)).with(csrf()).contentType("application/json").content("{}"))
             .andExpect(status().isNotFound());
         clock.now = DAY.plusDays(1).atTime(7, 30).atZone(TimeConfig.BISHKEK).toInstant();
+        // Срок прошёл: в кабинете вместо кнопки — подсказка, API отказывает.
+        mvc.perform(get("/seller").with(as(seller))).andExpect(status().isOk())
+            .andExpect(content().string(not(containsString("Отменить заказы (1)"))))
+            .andExpect(content().string(containsString("Отмена — через администратора")));
         mvc.perform(post("/api/seller/offers/" + tomorrowOffer + "/cancel").with(as(seller)).with(csrf()).contentType("application/json").content("{}"))
             .andExpect(status().isConflict());
         clock.at(12, 0);
+        mvc.perform(get("/seller").with(as(seller))).andExpect(status().isOk())
+            .andExpect(content().string(containsString("Отменить заказы (1)")));
         mvc.perform(post("/api/seller/offers/" + tomorrowOffer + "/cancel").with(as(seller)).with(csrf()).contentType("application/json").content("{\"reason\":\"Нет продуктов\"}"))
             .andExpect(status().isOk());
         assertEquals("CANCELLED", statusOf(id));

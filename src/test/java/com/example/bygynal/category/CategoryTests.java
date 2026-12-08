@@ -112,7 +112,7 @@ class CategoryTests {
         // Новый набор в скрытую категорию разместить нельзя.
         var b = multipart("/api/seller/offers").file(new MockMultipartFile("photos", "p.png", "image/png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0, 0}));
         Map.of("title", "Суп дня", "composition", "суп", "originalPrice", "400", "price", "200", "portions", "3",
-            "pickupDate", TOMORROW.toString(), "categoryId", SOUPS).forEach(b::param);
+            "pickupDate", TOMORROW.toString(), "pickupStart", "19:00", "pickupEnd", "21:00", "categoryId", SOUPS).forEach(b::param);
         mvc.perform(b.with(as(seller)).with(csrf())).andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value("Эта категория больше недоступна. Выберите другую"));
     }

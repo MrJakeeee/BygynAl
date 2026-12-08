@@ -30,6 +30,8 @@ public class Offers {
     static final ZoneId BISHKEK = ZoneId.of("Asia/Bishkek");
     static final int MAX_PHOTOS = 3;
     static final BigDecimal MAX_PRICE = new BigDecimal("100000");
+    /** Окно выдачи набора (ТЗ 4.4.3): от 30 минут до 4 часов в пределах часов работы заведения. */
+    static final int MIN_WINDOW_MINUTES = 30, MAX_WINDOW_MINUTES = 240;
 
     private final JdbcTemplate jdbc;
     private final Images images;
@@ -106,8 +108,8 @@ public class Offers {
             UUID id = rs.getObject("id", UUID.class);
             int remaining = rs.getInt("remaining");
             LocalDate date = rs.getObject("pickup_date", LocalDate.class);
-            // Окно выдачи сохраняется в предложении при размещении: это часы работы заведения в тот момент.
-            // После первой продажи оно не меняется, даже если заведение изменит часы работы (заказы уже оплачены на это время).
+            // Окно выдачи задаёт сотрудник в каждом предложении (ТЗ 4.4.3). После первой продажи оно не меняется,
+            // и смена часов работы заведения его тоже не трогает: покупатели уже оплатили заказы на это время.
             LocalTime start = rs.getObject("pickup_start", LocalTime.class);
             LocalTime end = rs.getObject("pickup_end", LocalTime.class);
             Status status = rs.getBoolean("withdrawn") ? Status.WITHDRAWN
@@ -130,8 +132,8 @@ public class Offers {
     @Transactional
     public UUID create(UUID establishmentId, Form f, List<MultipartFile> photos) {
         checkNotBlocked(establishmentId);
-        LocalTime[] hours = businessHours(establishmentId);
-        Checked c = check(f, hours[0], hours[1]);
+        Checked c = check(f);
+        checkWindow(c, businessHours(establishmentId));
         checkPickupDate(c);
         UUID category = categories.requireForOffer(f.categoryId(), null);
         List<MultipartFile> files = present(photos);
@@ -155,20 +157,20 @@ public class Offers {
         View old = get(establishmentId, offerId);
         if (!old.editable()) throw new ApiError(409, "Снятое или завершённое предложение изменить нельзя");
         checkNotBlocked(establishmentId);
-        LocalTime[] hours = businessHours(establishmentId);
-        Checked c = check(f, hours[0], hours[1]);
+        Checked c = check(f);
         UUID category = categories.requireForOffer(f.categoryId(), old.categoryId());
         int sold = old.sold();
         if (sold > 0) {
-            // Окно выдачи у проданных заказов зафиксировано: новые часы работы к ним не применяются.
-            c = new Checked(c.title, c.composition, c.allergens, c.originalPrice, c.price, c.portions, c.date, old.pickupStart(), old.pickupEnd());
             // После первой продажи покупатели уже заплатили по этой цене и рассчитывают на это время.
+            // Окно не сверяем с текущими часами работы: они могли измениться уже после продажи.
             boolean changed = c.price.compareTo(old.price()) != 0 || c.originalPrice.compareTo(old.originalPrice()) != 0
-                || !c.date.equals(old.pickupDate());
-            if (changed) throw new ApiError(409, "После первой продажи нельзя менять цену и дату выдачи");
+                || !c.date.equals(old.pickupDate()) || !c.start.equals(old.pickupStart()) || !c.end.equals(old.pickupEnd());
+            if (changed) throw new ApiError(409, "После первой продажи нельзя менять цену, дату и время выдачи");
             if (c.portions < sold) throw new ApiError(409, "Нельзя сделать порций меньше, чем уже продано: " + sold);
-        } else if (!c.date.equals(old.pickupDate())) {
-            checkPickupDate(c);
+        } else {
+            checkWindow(c, businessHours(establishmentId));
+            boolean moved = !c.date.equals(old.pickupDate()) || !c.start.equals(old.pickupStart()) || !c.end.equals(old.pickupEnd());
+            if (moved) checkPickupDate(c);
         }
         jdbc.update("""
             update offers set title = ?, composition = ?, allergens = ?, original_price = ?, price = ?,
@@ -246,7 +248,7 @@ public class Offers {
     private record Checked(String title, String composition, String allergens, BigDecimal originalPrice,
                            BigDecimal price, int portions, LocalDate date, LocalTime start, LocalTime end) {}
 
-    private Checked check(Form f, LocalTime start, LocalTime end) {
+    private Checked check(Form f) {
         String title = Forms.required(f.title(), 120, "Укажите название набора", "Название — не длиннее 120 символов");
         String composition = Forms.required(f.composition(), 1000, "Укажите состав набора", "Состав — не длиннее 1000 символов");
         String allergens = Forms.optional(f.allergens(), 300, "Аллергены — не длиннее 300 символов");
@@ -261,13 +263,32 @@ public class Offers {
         try {
             date = LocalDate.parse(Objects.requireNonNullElse(f.pickupDate(), "").trim());
         } catch (DateTimeParseException e) { throw new ApiError(400, "Укажите дату выдачи"); }
+        LocalTime start = time(f.pickupStart(), "Укажите начало выдачи");
+        LocalTime end = time(f.pickupEnd(), "Укажите окончание выдачи");
         return new Checked(title, composition, allergens, original, price, portions, date, start, end);
     }
 
-    /** Создание разрешено, если магазин не закрывается в ближайшие 30 минут. */
+    private static LocalTime time(String value, String emptyMessage) {
+        String s = Forms.trim(value);
+        if (s == null) throw new ApiError(400, emptyMessage);
+        try { return LocalTime.parse(s.length() > 5 ? s.substring(0, 5) : s); }
+        catch (DateTimeParseException e) { throw new ApiError(400, "Время выдачи — в формате ЧЧ:ММ"); }
+    }
+
+    /** Окно выдачи (ТЗ 4.4.3): от 30 минут до 4 часов и в пределах часов работы заведения. */
+    private static void checkWindow(Checked c, LocalTime[] hours) {
+        if (!c.end.isAfter(c.start)) throw new ApiError(400, "Окончание выдачи должно быть позже начала");
+        long minutes = Duration.between(c.start, c.end).toMinutes();
+        if (minutes < MIN_WINDOW_MINUTES || minutes > MAX_WINDOW_MINUTES)
+            throw new ApiError(400, "Окно выдачи — от 30 минут до 4 часов");
+        if (c.start.isBefore(hours[0]) || c.end.isAfter(hours[1]))
+            throw new ApiError(400, "Окно выдачи должно быть в часы работы заведения: " + hours[0] + "–" + hours[1]);
+    }
+
+    /** Размещение разрешено, если до конца окна выдачи остаётся хотя бы 30 минут. */
     private void checkPickupDate(Checked c) {
         if (LocalDateTime.of(c.date, c.end).isBefore(LocalDateTime.now(clock).plusMinutes(30)))
-            throw new ApiError(400, "Выберите дату, когда заведение будет открыто ещё хотя бы 30 минут");
+            throw new ApiError(400, "До конца окна выдачи должно оставаться не меньше 30 минут");
     }
 
     private LocalTime[] businessHours(UUID establishmentId) {
