@@ -43,6 +43,15 @@ class AuthenticationTests {
     String register() throws Exception {
         return body(postJson("/auth/register",Map.of("name","Айжан","email",email,"phone","+996700123456","password",password),null).andExpect(status().isOk())).get("challengeId").asText();
     }
+    @Test void onlyBuyersRegisterThemselves() throws Exception {
+        // Заведения и сотрудников создаёт администратор (ТЗ 3.2, 4.1.6).
+        postJson("/auth/register",Map.of("name","Фейковое кафе","email",email,"phone","+996700123456","password",password,"role","SELLER"),null)
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Учётные записи сотрудников заведений создаёт администратор"));
+        String id=register();
+        postJson("/auth/register/verify",Map.of("challengeId",id,"code",code),null).andExpect(status().isOk());
+        assertEquals("USER",users.findByEmail(email).orElseThrow().role);
+        assertEquals(0,jdbc.queryForObject("select count(*) from establishments",Integer.class));
+    }
     UserAccount seed(String role) {
         UserAccount u=new UserAccount();u.email=email;u.name="Айжан";u.phone="+996700123456";u.passwordHash=encoder.encode(password);u.role=role;
         if(role.equals("SELLER")){u.establishmentId=UUID.randomUUID();jdbc.update("insert into establishments (id, name, address) values (?, ?, ?)",u.establishmentId,"Кафе","Бишкек");}
@@ -93,12 +102,16 @@ class AuthenticationTests {
         postJson("/auth/login/verify",Map.of("challengeId",id,"code",code),null).andExpect(status().isBadRequest());
     }
     @Test void rolesCsrfBlockingAndForcedPasswordChange() throws Exception {
-        var u=seed("USER");var session=login();
+        var u=seed("USER");var session=login();var pageSession=login();
         mvc.perform(get("/api/admin/users").session(session)).andExpect(status().isForbidden());
+        // Страницы при нехватке прав отдают страницу ошибки, а не JSON.
+        mvc.perform(get("/admin").session(session)).andExpect(status().isForbidden()).andExpect(content().string(""));
         mvc.perform(get("/api/seller/access").session(session)).andExpect(status().isForbidden());
         mvc.perform(post("/api/profile/password").session(session).contentType("application/json").content("{}" )).andExpect(status().isForbidden());
         u.blocked=true;u.sessionVersion++;users.saveAndFlush(u);
         mvc.perform(get("/api/profile").session(session)).andExpect(status().isUnauthorized());
+        // Завершённая сессия на странице — переход ко входу, а не JSON.
+        mvc.perform(get("/profile").session(pageSession)).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
         u.blocked=false;u.role="ADMIN";u.mustChangePassword=true;users.saveAndFlush(u);session=login();
         mvc.perform(get("/api/admin/users").session(session)).andExpect(status().isForbidden());
         postJson("/profile/password",Map.of("currentPassword",password,"password","NewPassword123"),session).andExpect(status().isOk());

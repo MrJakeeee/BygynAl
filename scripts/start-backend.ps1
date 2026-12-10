@@ -20,7 +20,7 @@ if ($SkipBootstrapAdmin) {
     [Environment]::SetEnvironmentVariable('ADMIN_EMAIL', '', 'Process')
     [Environment]::SetEnvironmentVariable('ADMIN_PASSWORD', '', 'Process')
 }
-foreach ($required in @('DB_PASSWORD', 'SMTP_USERNAME', 'SMTP_PASSWORD')) {
+foreach ($required in @('DB_PASSWORD', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'PAYMENT_SECRET')) {
     if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($required))) { throw "Set $required in .env" }
 }
 if (Get-Command mvn -ErrorAction SilentlyContinue) { & mvn spring-boot:run }

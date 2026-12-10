@@ -70,7 +70,7 @@ public class Establishments {
 
         jdbc.update("update establishments set name = ?, place_type = ?, address = ?, phone = ?, opening_hours = ?, description = ?, logo_id = ? where id = ?",
             name, type, address, phone, hours, description, logoId, id);
-        jdbc.update("update offers set pickup_start = ?, pickup_end = ? where establishment_id = ?", open, close, id);
+        // Окна выдачи предложений не меняются: у каждого набора своё время, а по оплаченным заказам покупатели уже ждут именно его.
         // Старый логотип удаляем только после того, как заведение перестало на него ссылаться.
         if (current.logoId() != null && !current.logoId().equals(logoId)) images.delete(current.logoId());
     }

@@ -57,9 +57,9 @@ app:
     code-window-minutes: 15
     code-lock-minutes: 15
   mail-max-attempts: 10
-  # Секрет подписи подтверждений платёжной службы (HMAC-SHA256). В продуктивной среде — только через переменную окружения.
+  # Секрет подписи подтверждений платёжной службы (HMAC-SHA256). Значения по умолчанию нет: без PAYMENT_SECRET приложение не запустится.
   payment:
-    secret: ${PAYMENT_SECRET:bugunal-training-payment-secret}
+    secret: ${PAYMENT_SECRET}
   scheduler:
     enabled: true
     delay-ms: 5000                # планировщик — каждые 5 секунд

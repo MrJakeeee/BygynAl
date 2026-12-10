@@ -35,8 +35,8 @@ class PageTests {
         UUID bakery=UUID.randomUUID(), cafe=UUID.randomUUID();
         jdbc.update(place,bakery,"Пекарня «Тандыр»","ул. Киевская, 95","Пекарня");
         jdbc.update(place,cafe,"Кафе «Навват»","пр. Чуй, 120","Кафе");
-        jdbc.update(offer,UUID.randomUUID(),bakery,"Набор свежей выпечки на вечер","3 булочки, 2 лепёшки",500,250,today,"19:00","21:00");
-        jdbc.update(offer,UUID.randomUUID(),cafe,"Горячий вечерний сет","2 самсы, плов, салат",480,240,today,"20:00","22:00");
+        jdbc.update(offer,UUID.randomUUID(),bakery,"Набор свежей выпечки на вечер","3 булочки, 2 лепёшки",500,250,today,java.time.LocalTime.of(19,0),java.time.LocalTime.of(21,0));
+        jdbc.update(offer,UUID.randomUUID(),cafe,"Горячий вечерний сет","2 самсы, плов, салат",480,240,today,java.time.LocalTime.of(20,0),java.time.LocalTime.of(22,0));
     }
     UserAccount account(String role) {
         var u=new UserAccount(); u.name="Айбек <script>"; u.email=role.toLowerCase()+"@gmail.com"; u.phone="+996700123456";u.passwordHash="PRIVATE_HASH";u.role=role;

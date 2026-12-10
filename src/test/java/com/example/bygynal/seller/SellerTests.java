@@ -72,7 +72,7 @@ class SellerTests {
         var m = new HashMap<String, String>();
         m.put("title", "Набор выпечки на вечер"); m.put("composition", "2 самсы, 3 булочки, 1 лепёшка");
         m.put("originalPrice", "500"); m.put("price", "250"); m.put("portions", "5");
-        m.put("pickupDate", TOMORROW);
+        m.put("pickupDate", TOMORROW); m.put("pickupStart", "19:00"); m.put("pickupEnd", "21:00");
         m.put("categoryId", "7b1f0c1e-0000-4000-8000-000000000001"); // «Выпечка» из миграции V7
         return m;
     }
@@ -161,11 +161,18 @@ class SellerTests {
         Map<String, Map<String, String>> forms = new LinkedHashMap<>();
         forms.put("Цена со скидкой должна быть ниже исходной цены", with(offer(), "price", "500"));
         forms.put("Количество порций — от 1 до 100", with(offer(), "portions", "0"));
-        forms.put("Выберите дату, когда заведение будет открыто ещё хотя бы 30 минут", with(offer(), "pickupDate", LocalDate.now(ZoneId.of("Asia/Bishkek")).minusDays(1).toString()));
+        forms.put("До конца окна выдачи должно оставаться не меньше 30 минут", with(offer(), "pickupDate", LocalDate.now(ZoneId.of("Asia/Bishkek")).minusDays(1).toString()));
+        // Окно выдачи (ТЗ 4.4.3): своё у каждого набора, от 30 минут до 4 часов, в часы работы 08:00–22:00.
+        forms.put("Укажите начало выдачи", with(offer(), "pickupStart", ""));
+        forms.put("Окончание выдачи должно быть позже начала", with(with(offer(), "pickupStart", "20:00"), "pickupEnd", "19:00"));
+        forms.put("Окно выдачи — от 30 минут до 4 часов", with(with(offer(), "pickupStart", "08:00"), "pickupEnd", "21:00"));
+        forms.put("Окно выдачи должно быть в часы работы заведения: 08:00–22:00", with(with(offer(), "pickupStart", "21:00"), "pickupEnd", "23:00"));
         forms.put("Цена — не больше двух знаков после запятой", with(offer(), "price", "249.999"));
         for (var entry : forms.entrySet())
             mvc.perform(form("/api/seller/offers", seller, entry.getValue(), png("photos")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(entry.getKey()));
+        mvc.perform(form("/api/seller/offers", seller, with(offer(), "pickupEnd", "19:20"), png("photos")))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Окно выдачи — от 30 минут до 4 часов"));
         mvc.perform(form("/api/seller/offers", seller, offer())).andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value("Добавьте хотя бы одно фото набора"));
         mvc.perform(form("/api/seller/offers", seller, offer(), png("photos"), png("photos"), png("photos"), png("photos")))
@@ -187,9 +194,10 @@ class SellerTests {
         UUID id = createOffer(seller);
         jdbc.update("update offers set remaining = 3 where id = ?", id); // продано 2 порции
         mvc.perform(form("/api/seller/offers/" + id, seller, with(offer(), "price", "200"))).andExpect(status().isConflict())
-            .andExpect(jsonPath("$.message").value("После первой продажи нельзя менять цену и дату выдачи"));
+            .andExpect(jsonPath("$.message").value("После первой продажи нельзя менять цену, дату и время выдачи"));
         String later = LocalDate.now(ZoneId.of("Asia/Bishkek")).plusDays(2).toString();
         mvc.perform(form("/api/seller/offers/" + id, seller, with(offer(), "pickupDate", later))).andExpect(status().isConflict());
+        mvc.perform(form("/api/seller/offers/" + id, seller, with(offer(), "pickupStart", "18:00"))).andExpect(status().isConflict());
         // Изменённые часы работы не меняют окно выдачи уже проданных заказов.
         jdbc.update("update establishments set opening_hours = '10:00–12:00' where id = ?", seller.establishmentId);
         mvc.perform(form("/api/seller/offers/" + id, seller, with(offer(), "portions", "1"))).andExpect(status().isConflict())
@@ -202,7 +210,25 @@ class SellerTests {
         assertEquals(8, row.get("total_portions"));
         assertEquals(6, row.get("remaining"));
         assertEquals("2 самсы, 4 булочки", row.get("composition"));
-        assertTrue(row.get("pickup_start").toString().startsWith("08:00"));
+        assertTrue(row.get("pickup_start").toString().startsWith("19:00"));
+        assertTrue(row.get("pickup_end").toString().startsWith("21:00"));
+    }
+
+    @Test void offerKeepsItsOwnPickupWindowWhenOpeningHoursChange() throws Exception {
+        var seller = account("SELLER", "seller@gmail.com");
+        UUID id = createOffer(seller);
+        var row = jdbc.queryForMap("select pickup_start, pickup_end from offers where id = ?", id);
+        assertTrue(row.get("pickup_start").toString().startsWith("19:00"));
+        assertTrue(row.get("pickup_end").toString().startsWith("21:00"));
+        var place = Map.of("name", "Пекарня", "type", "Пекарня", "address", "Бишкек", "phone", "+996555348812", "openingHours", "08:00–13:00");
+        mvc.perform(form("/api/seller/establishment", seller, place)).andExpect(status().isOk());
+        row = jdbc.queryForMap("select pickup_start, pickup_end from offers where id = ?", id);
+        assertTrue(row.get("pickup_start").toString().startsWith("19:00"), "часы работы не меняют окно набора");
+        assertTrue(row.get("pickup_end").toString().startsWith("21:00"));
+        // Новая форма предлагает последние два часа работы.
+        mvc.perform(get("/seller/offers/new").with(as(seller))).andExpect(status().isOk())
+            .andExpect(content().string(containsString("value=\"11:00\"")))
+            .andExpect(content().string(containsString("value=\"13:00\"")));
     }
 
     @Test void beforeFirstSaleEverythingCanChange() throws Exception {

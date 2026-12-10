@@ -7,6 +7,7 @@ import com.example.bygynal.config.SecurityConfig;
 import com.example.bygynal.order.OrderPages;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.boot.autoconfigure.web.servlet.error.BasicErrorController;
 import org.springframework.security.core.Authentication;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -16,9 +17,9 @@ import java.time.LocalDate;
 
 /**
  * Общий макет страниц (ТЗ 8.1.2): текущий пользователь, его роль, сегодняшняя дата и раздел меню администратора.
- * Подключается только к контроллерам страниц, чтобы не нагружать REST API лишними запросами.
+ * Подключается только к контроллерам страниц (и к странице ошибки), чтобы не нагружать REST API лишними запросами.
  */
-@ControllerAdvice(assignableTypes = {PageController.class, OrderPages.class, AdminPages.class})
+@ControllerAdvice(assignableTypes = {PageController.class, OrderPages.class, AdminPages.class, BasicErrorController.class})
 public class PageShell {
     private final AuthService auth;
     private final Clock clock;
