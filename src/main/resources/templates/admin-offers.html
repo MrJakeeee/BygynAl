@@ -30,7 +30,7 @@
       </tr>
       <tr th:if="${offers.isEmpty()}"><td colspan="7" class="empty"><h3>Предложения не найдены</h3><a href="/admin/offers">Сбросить фильтры</a></td></tr>
     </tbody></table></div><nav th:replace="~{fragments :: pager(${offers})}"></nav></section>
-</main><footer th:replace="~{fragments :: footer}"></footer></div>
+</main></div>
 <div th:replace="~{fragments :: toast}"></div>
 <dialog th:replace="~{fragments :: actionDialog}"></dialog>
 <script type="module" th:src="@{/js/admin.js}"></script>

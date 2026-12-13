@@ -62,7 +62,9 @@ public class Mailer {
     }
 
     public void reminder(OrderView o) {
-        String body = "<p>Через " + settings.reminderMinutes + " минут начинается выдача заказа №" + o.number() + ".</p>"
+        // Время начала, а не «через 30 минут»: напоминание может уйти и позже, например если заказ оплачен за 10 минут до выдачи.
+        String body = "<p>Сегодня в " + o.pickupStart().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+            + " начинается выдача заказа №" + o.number() + ".</p>"
             + "<p>Код получения: <b style=\"font-size:20px;letter-spacing:4px\">" + o.pickupCode() + "</b></p>" + where(o);
         enqueue(o.buyerEmail(), "Скоро выдача заказа №" + o.number(), body, null);
     }

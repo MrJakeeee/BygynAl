@@ -60,6 +60,10 @@ app:
   # Секрет подписи подтверждений платёжной службы (HMAC-SHA256). Значения по умолчанию нет: без PAYMENT_SECRET приложение не запустится.
   payment:
     secret: ${PAYMENT_SECRET}
+  # Демо-данные для показа (config/DemoData): два заведения, сотрудники, покупатель и наборы на сегодня и завтра.
+  demo:
+    enabled: ${DEMO_DATA:false}
+    password: ${DEMO_PASSWORD:}
   scheduler:
     enabled: true
     delay-ms: 5000                # планировщик — каждые 5 секунд

@@ -41,7 +41,7 @@
         </section>
         <section class="panel">
           <div class="panel-heading"><div><h2>4. Дата и окно выдачи</h2><p>Когда покупатели смогут забрать набор</p></div></div>
-          <label for="pickupDate">Дата выдачи <span class="required">*</span></label><input id="pickupDate" name="pickupDate" type="date" required th:value="${offer != null ? offer.pickupDate : today}" th:readonly="${locked}">
+          <label for="pickupDate">Дата выдачи <span class="required">*</span></label><input id="pickupDate" name="pickupDate" type="date" required th:value="${offer != null ? offer.pickupDate : today}" th:readonly="${locked}" th:attr="min=${locked ? null : today},max=${locked ? null : today.plusDays(7)}">
           <div class="two-fields">
             <div><label for="pickupStart">Начало выдачи <span class="required">*</span></label><input id="pickupStart" name="pickupStart" type="time" required step="60" th:value="${offer != null ? #temporals.format(offer.pickupStart, 'HH:mm') : (defaultStart != null ? #temporals.format(defaultStart, 'HH:mm') : '')}" th:readonly="${locked}"></div>
             <div><label for="pickupEnd">Окончание выдачи <span class="required">*</span></label><input id="pickupEnd" name="pickupEnd" type="time" required step="60" th:value="${offer != null ? #temporals.format(offer.pickupEnd, 'HH:mm') : (defaultEnd != null ? #temporals.format(defaultEnd, 'HH:mm') : '')}" th:readonly="${locked}"></div>

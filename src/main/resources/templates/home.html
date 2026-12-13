@@ -13,9 +13,10 @@
       <div class="hero-actions"><a class="primary" href="#catalog">Смотреть наборы <span>↓</span></a><a class="secondary" href="#how">Как это работает</a></div>
     </div>
     <div class="hero-stats" th:if="${highlights != null}" aria-label="Итоги сервиса">
-      <div><b th:text="${#numbers.formatInteger(highlights.savedPortions, 1, 'WHITESPACE')}">0</b><small>порций еды спасено</small></div>
-      <div><b th:text="${@money.of(highlights.savedMoney)}">0 сом</b><small>сэкономили покупатели</small></div>
-      <div><b th:text="${highlights.partners}">0</b><small>заведений-партнёров</small></div>
+      <!-- Нулевые итоги на новом сервисе не показываем. -->
+      <div th:if="${highlights.savedPortions > 0}"><b th:text="${#numbers.formatInteger(highlights.savedPortions, 1, 'WHITESPACE')}">0</b><small>порций еды спасено</small></div>
+      <div th:if="${highlights.savedMoney.signum() > 0}"><b th:text="${@money.of(highlights.savedMoney)}">0 сом</b><small>сэкономили покупатели</small></div>
+      <div th:if="${highlights.partners > 0}"><b th:text="${highlights.partners}">0</b><small>заведений-партнёров</small></div>
       <div><b th:text="${highlights.availableNow}">0</b><small>наборов можно купить сейчас</small></div>
     </div>
   </section>

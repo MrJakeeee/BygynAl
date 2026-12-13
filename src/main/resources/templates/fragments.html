@@ -9,7 +9,7 @@
 <header class="site-header" th:fragment="header">
   <div class="header-inner">
     <a class="brand" th:href="@{/}" aria-label="BugunAL — главная">Bugun<span>AL</span></a>
-    <span class="city">Бишкек <span aria-hidden="true">⌄</span></span>
+    <span class="city">Бишкек</span>
     <nav class="desktop-nav" aria-label="Основная навигация">
       <a th:href="@{/}">Каталог предложений</a>
       <a th:if="${account != null and account.role == 'USER'}" th:href="@{/orders}">Мои заказы</a>
@@ -61,7 +61,7 @@
   <span aria-hidden="true">›</span><b aria-current="page" th:text="${current}"></b>
 </nav>
 <aside class="admin-sidebar" th:fragment="adminSidebar">
-  <a class="brand" href="/admin">Bugun<span>AL</span></a><span class="admin-region">BISHKEK</span>
+  <a class="brand" href="/admin">Bugun<span>AL</span></a><span class="admin-region">Бишкек</span>
   <nav aria-label="Администрирование">
     <a th:classappend="${adminSection == 'users'} ? 'selected'" href="/admin">▦ <span>Пользователи</span></a>
     <a th:classappend="${adminSection == 'establishments'} ? 'selected'" href="/admin/establishments">▤ <span>Заведения</span></a>
@@ -100,6 +100,6 @@
       <button class="logout" data-logout>Выйти из аккаунта <span>↗</span></button>
     </nav>
   </section>
-  <section class="panel impact" th:if="${account.role == 'USER' and buyerStats != null}"><h3>Ваш вклад</h3><p>Каждый полученный набор помогает еде найти своего покупателя.</p><div class="impact-grid"><div><b th:text="${buyerStats.received}">0</b><small>получено заказов</small></div><div><b th:text="${@money.of(buyerStats.saved)}">0 сом</b><small>сэкономлено</small></div></div><a class="text-link" href="/orders">Мои заказы →</a></section>
+  <section class="panel impact" th:if="${account.role == 'USER' and buyerStats != null}"><div><h3>Ваш вклад</h3><p>Каждый полученный набор помогает еде найти своего покупателя.</p></div><div class="impact-grid"><div><b th:text="${buyerStats.received}">0</b><small>получено заказов</small></div><div><b th:text="${@money.of(buyerStats.saved)}">0 сом</b><small>сэкономлено</small></div></div><a class="text-link" href="/orders">Мои заказы →</a></section>
 </aside>
 </body></html>

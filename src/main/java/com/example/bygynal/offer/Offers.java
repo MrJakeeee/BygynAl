@@ -32,6 +32,10 @@ public class Offers {
     static final BigDecimal MAX_PRICE = new BigDecimal("100000");
     /** Окно выдачи набора (ТЗ 4.4.3): от 30 минут до 4 часов в пределах часов работы заведения. */
     static final int MIN_WINDOW_MINUTES = 30, MAX_WINDOW_MINUTES = 240;
+    /** Набор размещают на ближайшие дни: остатки еды не планируют на месяцы вперёд. */
+    static final int MAX_DAYS_AHEAD = 7;
+    /** Самая большая скидка: при 99 % это уже не продажа остатков, а скорее ошибка ввода. */
+    static final int MAX_DISCOUNT_PERCENT = 90;
 
     private final JdbcTemplate jdbc;
     private final Images images;
@@ -255,6 +259,8 @@ public class Offers {
         BigDecimal original = money(f.originalPrice(), "Укажите исходную цену");
         BigDecimal price = money(f.price(), "Укажите цену со скидкой");
         if (price.compareTo(original) >= 0) throw new ApiError(400, "Цена со скидкой должна быть ниже исходной цены");
+        BigDecimal minPrice = original.multiply(BigDecimal.valueOf(100 - MAX_DISCOUNT_PERCENT)).divide(BigDecimal.valueOf(100));
+        if (price.compareTo(minPrice) < 0) throw new ApiError(400, "Скидка — не больше " + MAX_DISCOUNT_PERCENT + " %");
         int portions;
         try { portions = Integer.parseInt(Objects.requireNonNullElse(f.portions(), "").trim()); }
         catch (NumberFormatException e) { throw new ApiError(400, "Укажите количество порций числом"); }
@@ -285,10 +291,13 @@ public class Offers {
             throw new ApiError(400, "Окно выдачи должно быть в часы работы заведения: " + hours[0] + "–" + hours[1]);
     }
 
-    /** Размещение разрешено, если до конца окна выдачи остаётся хотя бы 30 минут. */
+    /** Начало окна — не раньше чем через 30 минут после размещения (ТЗ 4.4.3) и не дальше чем через 7 дней. */
     private void checkPickupDate(Checked c) {
-        if (LocalDateTime.of(c.date, c.end).isBefore(LocalDateTime.now(clock).plusMinutes(30)))
-            throw new ApiError(400, "До конца окна выдачи должно оставаться не меньше 30 минут");
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (LocalDateTime.of(c.date, c.start).isBefore(now.plusMinutes(30)))
+            throw new ApiError(400, "Начало выдачи — не раньше чем через 30 минут");
+        if (c.date.isAfter(now.toLocalDate().plusDays(MAX_DAYS_AHEAD)))
+            throw new ApiError(400, "Дата выдачи — не дальше чем через " + MAX_DAYS_AHEAD + " дней");
     }
 
     private LocalTime[] businessHours(UUID establishmentId) {

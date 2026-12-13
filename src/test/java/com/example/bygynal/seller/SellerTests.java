@@ -161,7 +161,9 @@ class SellerTests {
         Map<String, Map<String, String>> forms = new LinkedHashMap<>();
         forms.put("Цена со скидкой должна быть ниже исходной цены", with(offer(), "price", "500"));
         forms.put("Количество порций — от 1 до 100", with(offer(), "portions", "0"));
-        forms.put("До конца окна выдачи должно оставаться не меньше 30 минут", with(offer(), "pickupDate", LocalDate.now(ZoneId.of("Asia/Bishkek")).minusDays(1).toString()));
+        forms.put("Начало выдачи — не раньше чем через 30 минут", with(offer(), "pickupDate", LocalDate.now(ZoneId.of("Asia/Bishkek")).minusDays(1).toString()));
+        forms.put("Дата выдачи — не дальше чем через 7 дней", with(offer(), "pickupDate", LocalDate.now(ZoneId.of("Asia/Bishkek")).plusDays(8).toString()));
+        forms.put("Скидка — не больше 90 %", with(offer(), "price", "49.99"));
         // Окно выдачи (ТЗ 4.4.3): своё у каждого набора, от 30 минут до 4 часов, в часы работы 08:00–22:00.
         forms.put("Укажите начало выдачи", with(offer(), "pickupStart", ""));
         forms.put("Окончание выдачи должно быть позже начала", with(with(offer(), "pickupStart", "20:00"), "pickupEnd", "19:00"));
