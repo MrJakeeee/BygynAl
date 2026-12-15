@@ -242,7 +242,7 @@ public class CatalogService {
         @JsonProperty("discount")
         public int discount() {
             return original.subtract(price).multiply(BigDecimal.valueOf(100))
-                .divide(original, 0, RoundingMode.HALF_UP).intValue();
+                .divide(original, 0, RoundingMode.DOWN).intValue(); // как в кабинете заведения: скидку не завышаем
         }
     }
 

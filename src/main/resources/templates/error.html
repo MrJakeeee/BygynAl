@@ -23,7 +23,7 @@
         <p>Мы уже записали ошибку. Обновите страницу через минуту.</p>
       </th:block>
     </th:block>
-    <div class="form-actions" style="justify-content:center">
+    <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:24px">
       <a class="primary" href="/">Перейти в каталог</a>
       <a class="secondary" th:href="${account == null ? '/login' : '/profile'}" th:text="${account == null ? 'Войти' : 'Мой профиль'}">Войти</a>
     </div>

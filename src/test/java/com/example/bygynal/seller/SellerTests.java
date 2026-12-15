@@ -161,7 +161,9 @@ class SellerTests {
         Map<String, Map<String, String>> forms = new LinkedHashMap<>();
         forms.put("Цена со скидкой должна быть ниже исходной цены", with(offer(), "price", "500"));
         forms.put("Количество порций — от 1 до 100", with(offer(), "portions", "0"));
-        forms.put("До конца окна выдачи должно оставаться не меньше 30 минут", with(offer(), "pickupDate", LocalDate.now(ZoneId.of("Asia/Bishkek")).minusDays(1).toString()));
+        forms.put("Начало выдачи — не раньше чем через 30 минут", with(offer(), "pickupDate", LocalDate.now(ZoneId.of("Asia/Bishkek")).minusDays(1).toString()));
+        forms.put("Дата выдачи — не дальше чем через 7 дней", with(offer(), "pickupDate", LocalDate.now(ZoneId.of("Asia/Bishkek")).plusDays(8).toString()));
+        forms.put("Скидка — не больше 90 %", with(offer(), "price", "49.99"));
         // Окно выдачи (ТЗ 4.4.3): своё у каждого набора, от 30 минут до 4 часов, в часы работы 08:00–22:00.
         forms.put("Укажите начало выдачи", with(offer(), "pickupStart", ""));
         forms.put("Окончание выдачи должно быть позже начала", with(with(offer(), "pickupStart", "20:00"), "pickupEnd", "19:00"));
@@ -267,5 +269,29 @@ class SellerTests {
         mvc.perform(form("/api/seller/offers/" + id, seller, offer())).andExpect(status().isConflict())
             .andExpect(jsonPath("$.message").value("Снятое или завершённое предложение изменить нельзя"));
         mvc.perform(get("/seller").with(as(seller))).andExpect(content().string(containsString("Снято")));
+    }
+
+    /** Повтор прежнего набора: форма заполнена его данными, фото копируются, у другого заведения повторить нельзя. */
+    @Test void sellerRepeatsPreviousOfferWithNewQuantity() throws Exception {
+        var seller = account("SELLER", "seller@gmail.com");
+        UUID old = createOffer(seller);
+        mvc.perform(post("/api/seller/offers/" + old + "/withdraw").with(as(seller)).with(csrf())).andExpect(status().isOk());
+        mvc.perform(get("/seller").with(as(seller))).andExpect(content().string(containsString("/seller/offers/new?from=" + old)));
+        mvc.perform(get("/seller/offers/new").param("from", old.toString()).with(as(seller))).andExpect(status().isOk())
+            .andExpect(content().string(containsString("Повторить: Набор выпечки на вечер")))
+            .andExpect(content().string(containsString("2 самсы, 3 булочки, 1 лепёшка")))
+            .andExpect(content().string(containsString("name=\"copyFrom\"")));
+
+        String body = mvc.perform(form("/api/seller/offers", seller, with(with(offer(), "portions", "8"), "copyFrom", old.toString())))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        UUID copy = UUID.fromString(body.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1"));
+        assertEquals(8, jdbc.queryForObject("select remaining from offers where id = ?", Integer.class, copy));
+        UUID oldPhoto = jdbc.queryForObject("select image_id from offer_photos where offer_id = ?", UUID.class, old);
+        UUID newPhoto = jdbc.queryForObject("select image_id from offer_photos where offer_id = ?", UUID.class, copy);
+        assertNotEquals(oldPhoto, newPhoto); // копия, а не ссылка на то же фото
+
+        var other = account("SELLER", "other@gmail.com");
+        mvc.perform(get("/seller/offers/new").param("from", old.toString()).with(as(other))).andExpect(status().isNotFound());
+        mvc.perform(form("/api/seller/offers", other, with(offer(), "copyFrom", old.toString()))).andExpect(status().isNotFound());
     }
 }

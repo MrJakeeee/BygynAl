@@ -32,6 +32,10 @@ public class Offers {
     static final BigDecimal MAX_PRICE = new BigDecimal("100000");
     /** Окно выдачи набора (ТЗ 4.4.3): от 30 минут до 4 часов в пределах часов работы заведения. */
     static final int MIN_WINDOW_MINUTES = 30, MAX_WINDOW_MINUTES = 240;
+    /** Набор размещают на ближайшие дни: остатки еды не планируют на месяцы вперёд. */
+    static final int MAX_DAYS_AHEAD = 7;
+    /** Самая большая скидка: при 99 % это уже не продажа остатков, а скорее ошибка ввода. */
+    static final int MAX_DISCOUNT_PERCENT = 90;
 
     private final JdbcTemplate jdbc;
     private final Images images;
@@ -131,13 +135,23 @@ public class Offers {
 
     @Transactional
     public UUID create(UUID establishmentId, Form f, List<MultipartFile> photos) {
+        return create(establishmentId, f, photos, null);
+    }
+
+    /**
+     * Размещение, в том числе повтор прежнего набора ({@code copyFrom}): форма заполняется его данными,
+     * а если новые фото не выбраны, берутся копии его фото. Повторять можно только набор своего заведения.
+     */
+    @Transactional
+    public UUID create(UUID establishmentId, Form f, List<MultipartFile> photos, UUID copyFrom) {
         checkNotBlocked(establishmentId);
+        View source = copyFrom == null ? null : get(establishmentId, copyFrom);
         Checked c = check(f);
         checkWindow(c, businessHours(establishmentId));
         checkPickupDate(c);
         UUID category = categories.requireForOffer(f.categoryId(), null);
         List<MultipartFile> files = present(photos);
-        if (files.isEmpty()) throw new ApiError(400, "Добавьте хотя бы одно фото набора");
+        if (files.isEmpty() && (source == null || source.photoIds().isEmpty())) throw new ApiError(400, "Добавьте хотя бы одно фото набора");
         UUID id = UUID.randomUUID();
         jdbc.update("""
             insert into offers (id, establishment_id, title, composition, allergens, original_price, price,
@@ -145,7 +159,8 @@ public class Offers {
             values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, false, ?, ?)""",
             id, establishmentId, c.title, c.composition, c.allergens, c.originalPrice, c.price,
             c.portions, c.portions, c.date, c.start, c.end, Timestamp.from(clock.instant()), category);
-        savePhotos(id, files);
+        if (!files.isEmpty()) savePhotos(id, files);
+        else copyPhotos(source.photoIds(), id);
         return id;
     }
 
@@ -228,6 +243,20 @@ public class Offers {
         if (found.isEmpty()) throw new ApiError(404, "Предложение не найдено");
     }
 
+    /**
+     * Копии фото прежнего набора. Копируем данные, а не ссылки: при замене фото у одного набора
+     * старые удаляются, и у другого набора они пропасть не должны.
+     */
+    private void copyPhotos(List<UUID> photoIds, UUID offerId) {
+        int order = 1;
+        for (UUID photo : photoIds) {
+            UUID imageId = UUID.randomUUID();
+            jdbc.update("insert into images (id, content_type, data, created_at) select ?, content_type, data, ? from images where id = ?",
+                imageId, Timestamp.from(clock.instant()), photo);
+            jdbc.update("insert into offer_photos (offer_id, sort_order, image_id) values (?, ?, ?)", offerId, order++, imageId);
+        }
+    }
+
     private void savePhotos(UUID offerId, List<MultipartFile> files) {
         int order = 1; // в БД порядок фото — от 1 до 3
         for (MultipartFile file : files) {
@@ -255,6 +284,8 @@ public class Offers {
         BigDecimal original = money(f.originalPrice(), "Укажите исходную цену");
         BigDecimal price = money(f.price(), "Укажите цену со скидкой");
         if (price.compareTo(original) >= 0) throw new ApiError(400, "Цена со скидкой должна быть ниже исходной цены");
+        BigDecimal minPrice = original.multiply(BigDecimal.valueOf(100 - MAX_DISCOUNT_PERCENT)).divide(BigDecimal.valueOf(100));
+        if (price.compareTo(minPrice) < 0) throw new ApiError(400, "Скидка — не больше " + MAX_DISCOUNT_PERCENT + " %");
         int portions;
         try { portions = Integer.parseInt(Objects.requireNonNullElse(f.portions(), "").trim()); }
         catch (NumberFormatException e) { throw new ApiError(400, "Укажите количество порций числом"); }
@@ -285,10 +316,13 @@ public class Offers {
             throw new ApiError(400, "Окно выдачи должно быть в часы работы заведения: " + hours[0] + "–" + hours[1]);
     }
 
-    /** Размещение разрешено, если до конца окна выдачи остаётся хотя бы 30 минут. */
+    /** Начало окна — не раньше чем через 30 минут после размещения (ТЗ 4.4.3) и не дальше чем через 7 дней. */
     private void checkPickupDate(Checked c) {
-        if (LocalDateTime.of(c.date, c.end).isBefore(LocalDateTime.now(clock).plusMinutes(30)))
-            throw new ApiError(400, "До конца окна выдачи должно оставаться не меньше 30 минут");
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (LocalDateTime.of(c.date, c.start).isBefore(now.plusMinutes(30)))
+            throw new ApiError(400, "Начало выдачи — не раньше чем через 30 минут");
+        if (c.date.isAfter(now.toLocalDate().plusDays(MAX_DAYS_AHEAD)))
+            throw new ApiError(400, "Дата выдачи — не дальше чем через " + MAX_DAYS_AHEAD + " дней");
     }
 
     private LocalTime[] businessHours(UUID establishmentId) {

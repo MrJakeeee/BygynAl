@@ -26,7 +26,7 @@
       </tr>
       <tr th:if="${places.isEmpty()}"><td colspan="6" class="empty"><h3>Заведения не найдены</h3></td></tr>
     </tbody></table></div><nav th:replace="~{fragments :: pager(${places})}"></nav></section>
-</main><footer th:replace="~{fragments :: footer}"></footer></div>
+</main></div>
 <div th:replace="~{fragments :: toast}"></div>
 <dialog id="create-dialog"><button class="dialog-close" data-close-dialog aria-label="Закрыть">×</button><h2 id="create-title"></h2><form id="create-form"><div id="create-fields"></div><div class="form-error" role="alert" hidden></div><button class="primary" type="submit">Создать</button></form></dialog>
 <dialog th:replace="~{fragments :: actionDialog}"></dialog>

@@ -30,7 +30,7 @@
       <tr th:each="p : ${byPlace}"><td><b th:text="${p.name}"></b><br><small th:text="${p.type ?: ''}"></small></td><td th:text="${p.offers}"></td><td th:text="${p.portions}"></td><td th:text="${p.issued}"></td><td th:text="${p.noShowPercent()} + '%'"></td><td th:text="${@money.of(p.revenue)}"></td></tr>
       <tr th:if="${#lists.isEmpty(byPlace)}"><td colspan="6" class="empty"><h3>Заведений пока нет</h3></td></tr>
     </tbody></table></div></section>
-</main><footer th:replace="~{fragments :: footer}"></footer></div>
+</main></div>
 <div th:replace="~{fragments :: toast}"></div>
 <dialog th:replace="~{fragments :: actionDialog}"></dialog>
 <script type="module" th:src="@{/js/admin.js}"></script>

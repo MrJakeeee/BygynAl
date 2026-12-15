@@ -59,8 +59,9 @@ public class SellerController {
     Object get(Authentication a, @PathVariable UUID id) { return offers.get(establishmentId(a), id); }
 
     @PostMapping("/offers")
-    Object create(Authentication a, Offers.Form form, @RequestParam(required = false) List<MultipartFile> photos) {
-        UUID id = offers.create(establishmentId(a), form, photos);
+    Object create(Authentication a, Offers.Form form, @RequestParam(required = false) List<MultipartFile> photos,
+                  @RequestParam(required = false) UUID copyFrom) {
+        UUID id = offers.create(establishmentId(a), form, photos, copyFrom);
         return Map.of("id", id, "message", "Предложение опубликовано");
     }
 
