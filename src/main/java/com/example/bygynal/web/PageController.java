@@ -149,8 +149,15 @@ public class PageController {
         }
         return result;
     }
-    @GetMapping("/seller/offers/new") String newOffer(Model model, Authentication authentication) {
+    /** Новое предложение; {@code from} — повтор прежнего набора: форма заполняется его данными, дата — сегодня. */
+    @GetMapping("/seller/offers/new") String newOffer(Model model, Authentication authentication, @RequestParam(required=false) UUID from) {
         UUID id=placeId(authentication); model.addAttribute("offer",null);
+        Offers.View copy=null;
+        if(from!=null) {
+            try {copy=offers.get(id,from);}
+            catch(ApiError e) {throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);}
+        }
+        model.addAttribute("copy",copy);
         model.addAttribute("categories",categories.list(true));
         var place=id==null ? null : establishments.find(id).orElse(null);
         model.addAttribute("place",place);
@@ -160,6 +167,11 @@ public class PageController {
             LocalTime open=LocalTime.parse(hours[0]), close=LocalTime.parse(hours[1]);
             LocalTime start=close.minusHours(2).isBefore(open) || close.minusHours(2).isAfter(close) ? open : close.minusHours(2);
             model.addAttribute("defaultStart",start); model.addAttribute("defaultEnd",close);
+        }
+        // При повторе — прежнее окно выдачи, если оно по-прежнему в часах работы.
+        if(copy!=null && !hours[0].isEmpty() && !hours[1].isEmpty()
+           && !copy.pickupStart().isBefore(LocalTime.parse(hours[0])) && !copy.pickupEnd().isAfter(LocalTime.parse(hours[1]))) {
+            model.addAttribute("defaultStart",copy.pickupStart()); model.addAttribute("defaultEnd",copy.pickupEnd());
         }
         return "seller-offer";
     }

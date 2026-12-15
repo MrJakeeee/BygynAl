@@ -135,13 +135,23 @@ public class Offers {
 
     @Transactional
     public UUID create(UUID establishmentId, Form f, List<MultipartFile> photos) {
+        return create(establishmentId, f, photos, null);
+    }
+
+    /**
+     * Размещение, в том числе повтор прежнего набора ({@code copyFrom}): форма заполняется его данными,
+     * а если новые фото не выбраны, берутся копии его фото. Повторять можно только набор своего заведения.
+     */
+    @Transactional
+    public UUID create(UUID establishmentId, Form f, List<MultipartFile> photos, UUID copyFrom) {
         checkNotBlocked(establishmentId);
+        View source = copyFrom == null ? null : get(establishmentId, copyFrom);
         Checked c = check(f);
         checkWindow(c, businessHours(establishmentId));
         checkPickupDate(c);
         UUID category = categories.requireForOffer(f.categoryId(), null);
         List<MultipartFile> files = present(photos);
-        if (files.isEmpty()) throw new ApiError(400, "Добавьте хотя бы одно фото набора");
+        if (files.isEmpty() && (source == null || source.photoIds().isEmpty())) throw new ApiError(400, "Добавьте хотя бы одно фото набора");
         UUID id = UUID.randomUUID();
         jdbc.update("""
             insert into offers (id, establishment_id, title, composition, allergens, original_price, price,
@@ -149,7 +159,8 @@ public class Offers {
             values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, false, ?, ?)""",
             id, establishmentId, c.title, c.composition, c.allergens, c.originalPrice, c.price,
             c.portions, c.portions, c.date, c.start, c.end, Timestamp.from(clock.instant()), category);
-        savePhotos(id, files);
+        if (!files.isEmpty()) savePhotos(id, files);
+        else copyPhotos(source.photoIds(), id);
         return id;
     }
 
@@ -230,6 +241,20 @@ public class Offers {
         List<UUID> found = jdbc.queryForList("select id from offers where id = ? and establishment_id = ? for update",
             UUID.class, offerId, establishmentId);
         if (found.isEmpty()) throw new ApiError(404, "Предложение не найдено");
+    }
+
+    /**
+     * Копии фото прежнего набора. Копируем данные, а не ссылки: при замене фото у одного набора
+     * старые удаляются, и у другого набора они пропасть не должны.
+     */
+    private void copyPhotos(List<UUID> photoIds, UUID offerId) {
+        int order = 1;
+        for (UUID photo : photoIds) {
+            UUID imageId = UUID.randomUUID();
+            jdbc.update("insert into images (id, content_type, data, created_at) select ?, content_type, data, ? from images where id = ?",
+                imageId, Timestamp.from(clock.instant()), photo);
+            jdbc.update("insert into offer_photos (offer_id, sort_order, image_id) values (?, ?, ?)", offerId, order++, imageId);
+        }
     }
 
     private void savePhotos(UUID offerId, List<MultipartFile> files) {
